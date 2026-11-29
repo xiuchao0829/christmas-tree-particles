@@ -337,6 +337,286 @@
   }
   .toast.show { opacity: 1; transform: translateY(0); }
 
+  /* 3D Floating Photo Ornaments */
+  #photo-stage {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+    overflow: hidden;
+  }
+  .photo-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 96px;
+    padding: 5px 5px 14px 5px;
+    border-radius: 10px;
+    background: rgba(14, 18, 30, 0.72);
+    border: 1px solid rgba(246, 211, 139, 0.42);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 18px rgba(246, 211, 139, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: auto;
+    cursor: pointer;
+    will-change: transform, opacity;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .photo-card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), 0 0 26px var(--accent-glow);
+  }
+  .photo-card img {
+    width: 100%;
+    height: 86px;
+    object-fit: cover;
+    border-radius: 6px;
+    display: block;
+    pointer-events: none;
+  }
+
+  /* Icon button badge */
+  .icon-btn { position: relative; }
+  .btn-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #0b0d14;
+    font-size: 10px;
+    font-weight: 700;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 10px var(--accent-glow);
+  }
+  .btn-badge.show { display: flex; }
+
+  /* Glassmorphic Photo Upload Drawer */
+  .photo-panel {
+    position: fixed;
+    top: 80px;
+    right: 32px;
+    width: 288px;
+    max-width: calc(100vw - 32px);
+    padding: 16px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: rgba(8, 12, 22, 0.78);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow: 0 20px 54px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 25;
+  }
+  .photo-panel.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .photo-panel-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .photo-panel-title {
+    font-family: var(--serif);
+    font-size: 15px;
+    letter-spacing: 0.14em;
+    color: var(--text-main);
+  }
+  .photo-panel-count {
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+  .photo-upload-zone {
+    width: 100%;
+    padding: 12px 10px;
+    border-radius: 12px;
+    border: 1px dashed rgba(246, 211, 139, 0.42);
+    background: rgba(246, 211, 139, 0.06);
+    color: var(--text-main);
+    font-size: 12.5px;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.24s ease;
+  }
+  .photo-upload-zone:hover {
+    background: rgba(246, 211, 139, 0.14);
+    border-color: var(--accent);
+  }
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+    max-height: 210px;
+    overflow-y: auto;
+  }
+  .photo-thumb {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+  }
+  .photo-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .photo-del {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(8, 10, 18, 0.78);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s ease, background 0.2s ease;
+  }
+  .photo-thumb:hover .photo-del { opacity: 1; }
+  .photo-del:hover { background: #e63946; }
+  .photo-panel-tip {
+    margin-top: 10px;
+    font-size: 10.5px;
+    color: var(--text-sub);
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+
+  /* Hero Photo Lightbox */
+  .photo-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(2, 4, 10, 0.72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.32s ease;
+  }
+  .photo-lightbox.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .lightbox-frame {
+    padding: 12px 12px 26px 12px;
+    border-radius: 18px;
+    background: rgba(12, 16, 28, 0.86);
+    border: 1px solid var(--border-active);
+    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.75), 0 0 42px var(--accent-glow);
+    transform: scale(0.92);
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    max-width: min(86vw, 480px);
+  }
+  .photo-lightbox.open .lightbox-frame { transform: scale(1); }
+  .lightbox-frame img {
+    display: block;
+    max-width: 100%;
+    max-height: 62vh;
+    border-radius: 10px;
+    object-fit: contain;
+  }
+  .lightbox-caption {
+    margin-top: 12px;
+    text-align: center;
+    font-family: var(--serif);
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+  }
+
+  /* Gesture Recognition Mini PiP */
+  .gesture-pip {
+    position: fixed;
+    bottom: 92px;
+    left: 32px;
+    width: 184px;
+    padding: 8px;
+    border-radius: 16px;
+    border: 1px solid var(--border-active);
+    background: rgba(8, 12, 22, 0.76);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), 0 0 20px var(--accent-glow);
+    z-index: 22;
+    pointer-events: auto;
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+    pointer-events: none;
+    transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .gesture-pip.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .gesture-canvas-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #04070f;
+  }
+  .gesture-canvas-wrap video,
+  .gesture-canvas-wrap canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+  }
+  .gesture-canvas-wrap video { opacity: 0.42; }
+  .gesture-status {
+    margin-top: 7px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gesture-guide {
+    margin-top: 4px;
+    font-size: 10px;
+    color: var(--text-sub);
+    text-align: center;
+    line-height: 1.45;
+  }
+
   @media (max-width: 860px) {
     .brand { top: 16px; left: 16px; }
     .brand-title { font-size: 18px; letter-spacing: 0.16em; }
@@ -350,11 +630,24 @@
     .dock-divider { display: none; }
     .pill-btn { padding: 6px 9px; font-size: 11.5px; }
     .wish-btn { padding: 6px 11px; font-size: 11.5px; }
+    .photo-panel { top: 108px; right: 16px; width: calc(100vw - 32px); }
+    .gesture-pip { bottom: 116px; left: 14px; width: 148px; }
+    .photo-card { width: 74px; padding: 4px 4px 10px 4px; }
+    .photo-card img { height: 66px; }
   }
 </style>
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
+  <div id="photo-stage"></div>
+
+  <!-- Hero Photo Lightbox -->
+  <div class="photo-lightbox" id="photoLightbox">
+    <div class="lightbox-frame">
+      <img id="lightboxImg" src="" alt="Christmas Memory" />
+      <div class="lightbox-caption" id="lightboxCaption">CHRISTMAS MEMORY</div>
+    </div>
+  </div>
 
   <div class="wish-sky" id="wishSky">
     <div class="wish-sky-label">MERRY CHRISTMAS · STARLIGHT WISH</div>
@@ -374,6 +667,13 @@
     </header>
 
     <div class="top-actions">
+      <button class="icon-btn" id="photoBtn" title="上传圣诞照片 (P)" aria-label="上传照片">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <span class="btn-badge" id="photoBadge">0</span>
+      </button>
+      <button class="icon-btn" id="gestureBtn" title="摄像头手势控制 (G)" aria-label="手势识别">
+        <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+      </button>
       <button class="icon-btn" id="audioBtn" title="圣诞八音盒声景 (M)" aria-label="声景开关">
         <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
       </button>
@@ -426,6 +726,30 @@
           </button>
         </div>
       </div>
+    </div>
+
+    <!-- Photo Upload Drawer -->
+    <div class="photo-panel" id="photoPanel">
+      <div class="photo-panel-hd">
+        <span class="photo-panel-title">圣诞记忆相册</span>
+        <span class="photo-panel-count" id="photoCount">0 / 12</span>
+      </div>
+      <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" multiple hidden />
+      <button class="photo-upload-zone" id="photoUploadZone" type="button">
+        <span>＋</span><span>上传照片挂上圣诞树</span>
+      </button>
+      <div class="photo-grid" id="photoGrid"></div>
+      <div class="photo-panel-tip">支持 JPG / PNG / WEBP · 仅保存在本地浏览器</div>
+    </div>
+
+    <!-- Gesture Recognition Mini PiP -->
+    <div class="gesture-pip" id="gesturePip">
+      <div class="gesture-canvas-wrap">
+        <video id="gestureVideo" playsinline muted></video>
+        <canvas id="gestureCanvas" width="240" height="180"></canvas>
+      </div>
+      <div class="gesture-status" id="gestureStatus">正在启动手势识别...</div>
+      <div class="gesture-guide">🖐 绽放 · ✊ 聚树 · 🤏 赏图 · 👋 旋转</div>
     </div>
 
     <div class="hint" id="hintText">拖拽旋转 · 滚轮缩放 · 点击星爆 · R 重播诞生 · H 纯净模式</div>
@@ -1959,7 +2283,401 @@
   }
 
   function frame(now) {
-    requestAnimationFrame(frame);
+    /* ============================================================================
+   * 10. PHOTO UPLOAD & 3D FLOATING MEMORY ORNAMENTS (LocalStorage Persistent)
+   * ========================================================================== */
+  const PHOTO_STORAGE_KEY = 'noel_lumiere_photos_v1';
+  const MAX_PHOTOS = 12;
+  const photoStage = document.getElementById('photo-stage');
+  const photoBtn = document.getElementById('photoBtn');
+  const photoBadge = document.getElementById('photoBadge');
+  const photoPanel = document.getElementById('photoPanel');
+  const photoInput = document.getElementById('photoInput');
+  const photoUploadZone = document.getElementById('photoUploadZone');
+  const photoGrid = document.getElementById('photoGrid');
+  const photoCount = document.getElementById('photoCount');
+  const photoLightbox = document.getElementById('photoLightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+  const lightboxCaption = document.getElementById('lightboxCaption');
+
+  let photos = []; // { id, dataUrl, t, ang, phase, el }
+  let activeLightboxIdx = -1;
+
+  function loadSavedPhotos() {
+    try {
+      const raw = localStorage.getItem(PHOTO_STORAGE_KEY);
+      if (!raw) return;
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) list.slice(0, MAX_PHOTOS).forEach(url => addPhotoRecord(url, false));
+      renderPhotoUI();
+    } catch (_) {}
+  }
+
+  function persistPhotos() {
+    try {
+      localStorage.setItem(PHOTO_STORAGE_KEY, JSON.stringify(photos.map(p => p.dataUrl)));
+    } catch (_) {
+      showToast('浏览器存储空间不足，当前照片仅本次会话有效');
+    }
+  }
+
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 640;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL('image/jpeg', 0.84));
+        };
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function addPhotoRecord(dataUrl, shouldSave = true) {
+    if (photos.length >= MAX_PHOTOS) return;
+    const idx = photos.length;
+    const el = document.createElement('div');
+    el.className = 'photo-card';
+    const img = document.createElement('img');
+    img.src = dataUrl;
+    el.appendChild(img);
+    photoStage.appendChild(el);
+
+    const rec = {
+      id: Date.now() + Math.random(),
+      dataUrl,
+      el,
+      t: 0.14 + ((idx + 0.5) / Math.max(1, MAX_PHOTOS)) * 0.68,
+      ang: idx * 2.399963,
+      phase: idx * 1.1
+    };
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const curIdx = photos.indexOf(rec);
+      if (curIdx !== -1) openLightbox(curIdx);
+    });
+    photos.push(rec);
+    relayoutPhotoAnchors();
+    if (shouldSave) persistPhotos();
+  }
+
+  function relayoutPhotoAnchors() {
+    const n = photos.length;
+    photos.forEach((p, i) => {
+      p.t = 0.14 + ((i + 0.5) / Math.max(1, n)) * 0.66;
+      p.ang = i * 2.399963;
+    });
+  }
+
+  function removePhoto(idx) {
+    const rec = photos[idx];
+    if (!rec) return;
+    rec.el.remove();
+    photos.splice(idx, 1);
+    if (activeLightboxIdx === idx) closeLightbox();
+    relayoutPhotoAnchors();
+    persistPhotos();
+    renderPhotoUI();
+  }
+
+  function renderPhotoUI() {
+    photoCount.textContent = `${photos.length} / ${MAX_PHOTOS}`;
+    photoBadge.textContent = String(photos.length);
+    photoBadge.classList.toggle('show', photos.length > 0);
+    photoGrid.innerHTML = '';
+    photos.forEach((p, idx) => {
+      const box = document.createElement('div');
+      box.className = 'photo-thumb';
+      const im = document.createElement('img');
+      im.src = p.dataUrl;
+      im.onclick = () => openLightbox(idx);
+      const del = document.createElement('button');
+      del.className = 'photo-del';
+      del.type = 'button';
+      del.textContent = '×';
+      del.onclick = (e) => { e.stopPropagation(); removePhoto(idx); };
+      box.appendChild(im);
+      box.appendChild(del);
+      photoGrid.appendChild(box);
+    });
+  }
+
+  function openLightbox(idx) {
+    if (!photos[idx]) return;
+    activeLightboxIdx = idx;
+    lightboxImg.src = photos[idx].dataUrl;
+    lightboxCaption.textContent = `CHRISTMAS MEMORY · ${idx + 1} / ${photos.length}`;
+    photoLightbox.classList.add('open');
+    if (audioCtx && audioCtx.state === 'running') playChime(CHIME_NOTES[5], 0.12, 2.4);
+  }
+  function closeLightbox() {
+    activeLightboxIdx = -1;
+    photoLightbox.classList.remove('open');
+  }
+  photoLightbox.addEventListener('click', closeLightbox);
+
+  photoBtn.addEventListener('click', () => {
+    const open = photoPanel.classList.toggle('open');
+    photoBtn.classList.toggle('active', open);
+  });
+  photoUploadZone.addEventListener('click', () => photoInput.click());
+  photoInput.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    let added = 0;
+    for (const f of files) {
+      if (photos.length >= MAX_PHOTOS) { showToast(`最多可挂 ${MAX_PHOTOS} 张圣诞照片`); break; }
+      try {
+        const url = await compressImage(f);
+        addPhotoRecord(url, true);
+        added++;
+      } catch (_) {}
+    }
+    photoInput.value = '';
+    renderPhotoUI();
+    if (added > 0) showToast(`已挂上 ${added} 张照片到圣诞树`);
+  });
+
+  // Project 3D photo ornaments each frame using exact WebGL2 view & proj matrices
+  let frontMostPhotoIdx = -1;
+  function update3DPhotos(view, proj, time) {
+    if (!photos.length) { frontMostPhotoIdx = -1; return; }
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const isIntroHidden = (stateTo === 0 && introTime < 4.5);
+    const introFade = stateTo === 0 ? Math.max(0, Math.min(1, (introTime - 4.4) / 1.4)) : 1.0;
+    let bestZ = 999, bestIdx = -1;
+
+    for (let i = 0; i < photos.length; i++) {
+      const p = photos[i];
+      if (isIntroHidden) { p.el.style.opacity = '0'; continue; }
+      let wx, wy, wz;
+      if (stateTo === 0) {
+        const r = Math.pow(1.0 - p.t, 0.90) * 2.72 + 0.42;
+        const a = p.ang + time * 0.10;
+        wx = Math.cos(a) * r;
+        wz = Math.sin(a) * r;
+        wy = TREE_BOTTOM + p.t * TREE_HEIGHT + Math.sin(time * 1.4 + p.phase) * 0.09;
+      } else {
+        const a = p.ang + time * 0.18;
+        const r = 4.25;
+        wx = Math.cos(a) * r;
+        wz = Math.sin(a) * r;
+        wy = 0.25 + Math.sin(a * 2.0 + time) * 0.85;
+      }
+
+      // Multiply by view matrix (column-major)
+      const vx = view[0]*wx + view[4]*wy + view[8]*wz  + view[12];
+      const vy = view[1]*wx + view[5]*wy + view[9]*wz  + view[13];
+      const vz = view[2]*wx + view[6]*wy + view[10]*wz + view[14];
+      const zCam = -vz;
+      if (zCam < 1.2) { p.el.style.opacity = '0'; continue; }
+
+      // Multiply by proj matrix
+      const cx = proj[0]*vx + proj[4]*vy + proj[8]*vz  + proj[12];
+      const cy = proj[1]*vx + proj[5]*vy + proj[9]*vz  + proj[13];
+      const cw = proj[3]*vx + proj[7]*vy + proj[11]*vz + proj[15];
+      const sx = (cx / cw * 0.5 + 0.5) * vw;
+      const sy = (0.5 - cy / cw * 0.5) * vh;
+
+      const scale = Math.max(0.42, Math.min(1.35, 9.6 / zCam));
+      const depthAlpha = Math.max(0.38, Math.min(1.0, (16.5 - zCam) / 7.5)) * introFade;
+      p.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+      p.el.style.opacity = depthAlpha.toFixed(3);
+      p.el.style.zIndex = String(Math.round(500 - zCam * 20));
+
+      if (zCam < bestZ) { bestZ = zCam; bestIdx = i; }
+    }
+    frontMostPhotoIdx = bestIdx;
+  }
+
+  loadSavedPhotos();
+
+  /* ============================================================================
+   * 11. MEDIAPIPE HANDS GESTURE RECOGNITION (On-Demand Webcam Tracking)
+   * ========================================================================== */
+  const gestureBtn = document.getElementById('gestureBtn');
+  const gesturePip = document.getElementById('gesturePip');
+  const gestureVideo = document.getElementById('gestureVideo');
+  const gestureCanvas = document.getElementById('gestureCanvas');
+  const gestureStatus = document.getElementById('gestureStatus');
+  const gCtx = gestureCanvas.getContext('2d');
+
+  let gestureActive = false, gestureStream = null, mpHands = null, gestureBusy = false;
+  let lastGestureName = 'IDLE', lastGestureSwitch = 0, lastHandX = null, lastHandY = null;
+
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) return resolve();
+      const s = document.createElement('script');
+      s.src = src; s.crossOrigin = 'anonymous';
+      s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  function classifyGesture(lm) {
+    const dist = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
+    const pinchDist = dist(4, 8);
+    // Finger extension check (tip further from wrist 0 than PIP joint)
+    const ext = (tip, pip) => dist(tip, 0) > dist(pip, 0) * 1.12;
+    const fIndex = ext(8, 6), fMid = ext(12, 10), fRing = ext(16, 14), fPinky = ext(20, 18);
+    const extCount = (fIndex ? 1 : 0) + (fMid ? 1 : 0) + (fRing ? 1 : 0) + (fPinky ? 1 : 0);
+
+    if (pinchDist < 0.058) return 'PINCH';
+    if (extCount >= 4) return 'OPEN';
+    if (extCount <= 1) return 'FIST';
+    return 'MOVE';
+  }
+
+  function drawHandSkeleton(lm) {
+    const cw = gestureCanvas.width, ch = gestureCanvas.height;
+    gCtx.clearRect(0, 0, cw, ch);
+    const links = [
+      [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]
+    ];
+    gCtx.strokeStyle = 'rgba(246, 211, 139, 0.82)';
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    for (const [a, b] of links) {
+      gCtx.moveTo(lm[a].x * cw, lm[a].y * ch);
+      gCtx.lineTo(lm[b].x * cw, lm[b].y * ch);
+    }
+    gCtx.stroke();
+    gCtx.fillStyle = '#fffaf0';
+    for (const pt of lm) {
+      gCtx.beginPath();
+      gCtx.arc(pt.x * cw, pt.y * ch, 2.5, 0, Math.PI * 2);
+      gCtx.fill();
+    }
+  }
+
+  function onHandsResults(res) {
+    if (!gestureActive) return;
+    const lm = res.multiHandLandmarks && res.multiHandLandmarks[0];
+    if (!lm) {
+      gCtx.clearRect(0, 0, gestureCanvas.width, gestureCanvas.height);
+      gestureStatus.textContent = '请将手掌伸入画面';
+      lastHandX = lastHandY = null;
+      return;
+    }
+    drawHandSkeleton(lm);
+
+    // Mirrored palm center (0..1)
+    const hx = 1.0 - lm[9].x;
+    const hy = lm[9].y;
+
+    // Drive 3D magnetic particle force field + smooth camera rotation from hand movement
+    pointer.ndcX = hx * 2 - 1;
+    pointer.ndcY = 1 - hy * 2;
+    pointer.targetActive = 1.0;
+
+    if (lastHandX !== null) {
+      const dx = hx - lastHandX, dy = hy - lastHandY;
+      cam.targetYaw -= dx * 3.8;
+      cam.targetPitch = Math.max(-0.48, Math.min(1.05, cam.targetPitch + dy * 2.2));
+    }
+    lastHandX = hx; lastHandY = hy;
+
+    const gName = classifyGesture(lm);
+    const now = performance.now();
+    if (gName !== lastGestureName && now - lastGestureSwitch > 650) {
+      lastGestureName = gName;
+      lastGestureSwitch = now;
+      if (gName === 'FIST') {
+        gestureStatus.textContent = '✊ 握拳 · 汇聚圣诞树';
+        closeLightbox();
+        setMorphState(0);
+      } else if (gName === 'OPEN') {
+        gestureStatus.textContent = '🖐 张开手掌 · 圣诞雪晶绽放';
+        if (activeLightboxIdx !== -1) closeLightbox();
+        else setMorphState(2);
+      } else if (gName === 'PINCH') {
+        if (photos.length > 0 && frontMostPhotoIdx !== -1) {
+          gestureStatus.textContent = '🤏 捏合 · 放大照片记忆';
+          openLightbox(frontMostPhotoIdx);
+        } else {
+          gestureStatus.textContent = '🤏 捏合 · 触发星爆';
+          triggerShockwave(hx * window.innerWidth, hy * window.innerHeight);
+        }
+      } else {
+        gestureStatus.textContent = '👋 手掌移动 · 旋转与拨动星尘';
+      }
+    }
+  }
+
+  async function gestureLoop() {
+    if (!gestureActive) return;
+    if (mpHands && gestureVideo.readyState >= 2 && !gestureBusy) {
+      gestureBusy = true;
+      try { await mpHands.send({ image: gestureVideo }); } catch (_) {}
+      gestureBusy = false;
+    }
+    setTimeout(() => { if (gestureActive) requestAnimationFrame(gestureLoop); }, 40);
+  }
+
+  async function toggleGesture() {
+    if (gestureActive) {
+      gestureActive = false;
+      if (gestureStream) gestureStream.getTracks().forEach(t => t.stop());
+      gestureStream = null;
+      gestureVideo.srcObject = null;
+      gesturePip.classList.remove('open');
+      gestureBtn.classList.remove('active');
+      pointer.targetActive = 0.0;
+      showToast('已关闭手势识别');
+      return;
+    }
+    try {
+      gestureBtn.classList.add('active');
+      gesturePip.classList.add('open');
+      gestureStatus.textContent = '正在加载手势模型...';
+      await loadScriptOnce('https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js');
+      if (!window.Hands) throw new Error('MediaPipe Hands unavailable');
+      gestureStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' } });
+      gestureVideo.srcObject = gestureStream;
+      await gestureVideo.play();
+      if (!mpHands) {
+        mpHands = new window.Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+        mpHands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.55, minTrackingConfidence: 0.5 });
+        mpHands.onResults(onHandsResults);
+      }
+      gestureActive = true;
+      gestureStatus.textContent = '手势识别已就绪 · 请伸出手掌';
+      showToast('手势控制已开启（🖐绽放 · ✊聚树 · 🤏赏图）');
+      gestureLoop();
+    } catch (e) {
+      gestureActive = false;
+      gesturePip.classList.remove('open');
+      gestureBtn.classList.remove('active');
+      showToast('手势启动失败：请允许摄像头权限并确保联网加载模型');
+    }
+  }
+  gestureBtn.addEventListener('click', toggleGesture);
+
+  // Add P & G hotkeys
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement === wishInput) return;
+    const k = e.key.toLowerCase();
+    if (k === 'p') photoBtn.click();
+    else if (k === 'g') gestureBtn.click();
+    else if (e.key === 'Escape') { closeLightbox(); photoPanel.classList.remove('open'); photoBtn.classList.remove('active'); }
+  });
+
+  requestAnimationFrame(frame);
     const dt = Math.min((now - lastTime) * 0.001, 0.05); lastTime = now; elapsed += dt;
 
     if (cam.autoRotate && !cam.dragging) cam.targetYaw += dt * 0.22;
@@ -2014,6 +2732,7 @@
     const proj = mat4Perspective(fovy, aspect, 0.1, 80.0);
     const view = mat4LookAt(eye, target, [0, 1, 0]);
     updatePointerRay(eye, target, fovy, aspect);
+    update3DPhotos(view, proj, elapsed);
 
     const useBloom = fboScene && fboScene.ok && fboTightA && fboTightA.ok && fboWideB && fboWideB.ok;
     // PASS 1: Scene
