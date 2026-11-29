@@ -337,16 +337,7 @@
   }
   .toast.show { opacity: 1; transform: translateY(0); }
 
-  /* 3D Floating Photo Ornaments (Dedicated 2D Canvas with per-frame clearRect: zero smear!) */
-  #photo-canvas {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 6;
-    display: block;
-  }
+
 
   /* Icon button badge */
   .icon-btn { position: relative; }
@@ -611,15 +602,7 @@
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
-  <canvas id="photo-canvas"></canvas>
 
-  <!-- Hero Photo Lightbox -->
-  <div class="photo-lightbox" id="photoLightbox">
-    <div class="lightbox-frame">
-      <img id="lightboxImg" src="" alt="Christmas Memory" />
-      <div class="lightbox-caption" id="lightboxCaption">CHRISTMAS MEMORY</div>
-    </div>
-  </div>
 
   <div class="wish-sky" id="wishSky">
     <div class="wish-sky-label">MERRY CHRISTMAS · STARLIGHT WISH</div>
@@ -1293,6 +1276,76 @@
   const progBright = createProgram(FULLSCREEN_VS, BRIGHT_FS);
   const progBlur = createProgram(FULLSCREEN_VS, BLUR_FS);
   const progComposite = createProgram(FULLSCREEN_VS, COMPOSITE_FS);
+
+  // Native 3D WebGL2 Golden-Framed Photo Quad Shader (zero DOM/2D overlay, true 3D perspective!)
+  const PHOTO_VS = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec2 aQuad;
+  uniform mat4 uProj;
+  uniform mat4 uView;
+  uniform vec3 uCenter;
+  uniform vec3 uRight;
+  uniform vec3 uUp;
+  uniform vec2 uScale;
+  out vec2 vUv;
+  void main() {
+    vUv = aQuad + 0.5;
+    vec3 worldPos = uCenter + uRight * (aQuad.x * uScale.x) + uUp * (aQuad.y * uScale.y);
+    gl_Position = uProj * uView * vec4(worldPos, 1.0);
+  }`;
+
+  const PHOTO_FS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  out vec4 fragColor;
+  uniform sampler2D uTex;
+  uniform float uAlpha;
+  uniform float uHighlight;
+  uniform float uTime;
+
+  void main() {
+    // Flip Y for HTML image orientation
+    vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+    float bx = 0.065, by = 0.065;
+    bool isFrame = (uv.x < bx || uv.x > 1.0 - bx || uv.y < by || uv.y > 1.0 - by);
+    if (isFrame) {
+      // Metallic 24k brushed gold frame (#FFD700 -> #FFF0A8) matching reference project
+      float sheen = 0.5 + 0.5 * sin((uv.x + uv.y) * 9.0 - uTime * 1.6);
+      float edgeBevel = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) / bx;
+      vec3 goldDark = vec3(0.76, 0.56, 0.16);
+      vec3 goldBright = vec3(1.00, 0.88, 0.48);
+      vec3 col = mix(goldDark, goldBright, 0.45 + 0.45 * sheen + 0.25 * uHighlight);
+      col *= (0.78 + 0.28 * smoothstep(0.0, 0.5, edgeBevel));
+      fragColor = vec4(col, uAlpha);
+    } else {
+      vec2 iuv = vec2((uv.x - bx) / (1.0 - 2.0 * bx), (uv.y - by) / (1.0 - 2.0 * by));
+      vec3 texCol = texture(uTex, iuv).rgb;
+      // Convert sRGB photo texture to linear space so ACES + 2.2 gamma displays true natural colors!
+      texCol = pow(texCol, vec3(2.2));
+      fragColor = vec4(texCol * (0.94 + 0.10 * uHighlight), uAlpha);
+    }
+  }`;
+  const progPhoto = createProgram(PHOTO_VS, PHOTO_FS);
+  const uPhoto = {
+    proj: gl.getUniformLocation(progPhoto, 'uProj'),
+    view: gl.getUniformLocation(progPhoto, 'uView'),
+    center: gl.getUniformLocation(progPhoto, 'uCenter'),
+    right: gl.getUniformLocation(progPhoto, 'uRight'),
+    up: gl.getUniformLocation(progPhoto, 'uUp'),
+    scale: gl.getUniformLocation(progPhoto, 'uScale'),
+    tex: gl.getUniformLocation(progPhoto, 'uTex'),
+    alpha: gl.getUniformLocation(progPhoto, 'uAlpha'),
+    highlight: gl.getUniformLocation(progPhoto, 'uHighlight'),
+    time: gl.getUniformLocation(progPhoto, 'uTime')
+  };
+  const photoQuadVAO = gl.createVertexArray();
+  gl.bindVertexArray(photoQuadVAO);
+  const photoQuadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, photoQuadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5,-0.5, 0.5,-0.5, -0.5,0.5, -0.5,0.5, 0.5,-0.5, 0.5,0.5]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
 
   /* ============================================================================
    * 4. GENERATE 60,000 ULTRA-REFINED CHRISTMAS PARTICLES & 4 CHRISTMAS SCULPTURES
@@ -2124,9 +2177,13 @@
     const moved = Math.hypot(e.clientX - cam.downX, e.clientY - cam.downY);
     cam.dragging = false;
     if (moved < 7 && performance.now() - cam.downTime < 320) {
-      const hitIdx = hitTestPhoto(e.clientX, e.clientY);
-      if (hitIdx !== -1) openLightbox(hitIdx);
-      else triggerShockwave(e.clientX, e.clientY);
+      if (activePhotoIdx !== -1) {
+        activePhotoIdx = -1;
+      } else {
+        const hitIdx = hitTestPhoto(e.clientX, e.clientY);
+        if (hitIdx !== -1) focusPhoto(hitIdx);
+        else triggerShockwave(e.clientX, e.clientY);
+      }
     }
   });
   canvas.addEventListener('pointerleave', () => { cam.dragging = false; pointer.targetActive = 0.0; });
@@ -2262,8 +2319,6 @@
    * ========================================================================== */
   const PHOTO_STORAGE_KEY = 'noel_lumiere_photos_v1';
   const MAX_PHOTOS = 12;
-  const photoCanvas = document.getElementById('photo-canvas');
-  const pCtx = photoCanvas.getContext('2d');
   const photoBtn = document.getElementById('photoBtn');
   const photoBadge = document.getElementById('photoBadge');
   const photoPanel = document.getElementById('photoPanel');
@@ -2271,31 +2326,21 @@
   const photoUploadZone = document.getElementById('photoUploadZone');
   const photoGrid = document.getElementById('photoGrid');
   const photoCount = document.getElementById('photoCount');
-  const photoLightbox = document.getElementById('photoLightbox');
-  const lightboxImg = document.getElementById('lightboxImg');
-  const lightboxCaption = document.getElementById('lightboxCaption');
 
-  let photos = []; // { id, dataUrl, img, loaded, t, ang, phase, sx, sy, w, h, zCam, visible }
-  let activeLightboxIdx = -1;
+  let photos = []; // { id, dataUrl, tex, aspect, ang, yBase, phase, pos, rotY, scale, sx, sy, sw, sh, zCam, visible }
+  let activePhotoIdx = -1;
   let frontMostPhotoIdx = -1;
 
-  function resizePhotoCanvas() {
-    const pr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
-    photoCanvas.width = Math.max(1, Math.floor(window.innerWidth * pr));
-    photoCanvas.height = Math.max(1, Math.floor(window.innerHeight * pr));
-    pCtx.setTransform(pr, 0, 0, pr, 0, 0);
-  }
-  window.addEventListener('resize', resizePhotoCanvas);
-  resizePhotoCanvas();
-
-  function drawRoundedRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
+  function createPhotoTexture(img) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    return tex;
   }
 
   function loadSavedPhotos() {
@@ -2309,11 +2354,8 @@
   }
 
   function persistPhotos() {
-    try {
-      localStorage.setItem(PHOTO_STORAGE_KEY, JSON.stringify(photos.map(p => p.dataUrl)));
-    } catch (_) {
-      showToast('浏览器存储空间不足，当前照片仅本次会话有效');
-    }
+    try { localStorage.setItem(PHOTO_STORAGE_KEY, JSON.stringify(photos.map(p => p.dataUrl))); }
+    catch (_) { showToast('浏览器存储空间不足，当前照片仅本次会话有效'); }
   }
 
   function compressImage(file) {
@@ -2322,7 +2364,7 @@
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 640;
+          const maxDim = 512;
           let w = img.width, h = img.height;
           if (w > maxDim || h > maxDim) {
             if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
@@ -2331,29 +2373,29 @@
           const c = document.createElement('canvas');
           c.width = w; c.height = h;
           c.getContext('2d').drawImage(img, 0, 0, w, h);
-          resolve(c.toDataURL('image/jpeg', 0.84));
+          resolve(c.toDataURL('image/jpeg', 0.85));
         };
-        img.onerror = reject;
-        img.src = reader.result;
+        img.onerror = reject; img.src = reader.result;
       };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+      reader.onerror = reject; reader.readAsDataURL(file);
     });
   }
 
   function addPhotoRecord(dataUrl, shouldSave = true) {
     if (photos.length >= MAX_PHOTOS) return;
     const idx = photos.length;
-    const img = new Image();
     const rec = {
       id: Date.now() + Math.random(),
-      dataUrl, img, loaded: false,
-      t: 0.14 + ((idx + 0.5) / Math.max(1, MAX_PHOTOS)) * 0.68,
-      ang: idx * 2.399963,
-      phase: idx * 1.1,
-      sx: 0, sy: 0, w: 0, h: 0, zCam: 99, visible: false
+      dataUrl, tex: null, aspect: 1.0,
+      ang: 0, yBase: 0, phase: idx * 1.15,
+      pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], scale: 1.0,
+      sx: 0, sy: 0, sw: 0, sh: 0, zCam: 99, visible: false
     };
-    img.onload = () => { rec.loaded = true; };
+    const img = new Image();
+    img.onload = () => {
+      rec.aspect = Math.max(0.65, Math.min(1.5, img.width / Math.max(1, img.height)));
+      rec.tex = createPhotoTexture(img);
+    };
     img.src = dataUrl;
     photos.push(rec);
     relayoutPhotoAnchors();
@@ -2361,17 +2403,23 @@
   }
 
   function relayoutPhotoAnchors() {
-    const n = photos.length;
+    const n = Math.max(1, photos.length);
     photos.forEach((p, i) => {
-      p.t = 0.14 + ((i + 0.5) / Math.max(1, n)) * 0.66;
-      p.ang = i * 2.399963;
+      p.ang = (i / n) * Math.PI * 2.0;
+      // Graceful staggered heights around the tree like reference project
+      p.yBase = -0.85 + ((i % 3) - 1) * 1.15 + ((i % 2) ? 0.25 : -0.25);
+      const R = 3.85;
+      p.pos = [Math.sin(p.ang) * R, p.yBase, Math.cos(p.ang) * R];
     });
   }
 
   function removePhoto(idx) {
-    if (!photos[idx]) return;
+    const rec = photos[idx];
+    if (!rec) return;
+    if (rec.tex) gl.deleteTexture(rec.tex);
     photos.splice(idx, 1);
-    if (activeLightboxIdx === idx) closeLightbox();
+    if (activePhotoIdx === idx) activePhotoIdx = -1;
+    else if (activePhotoIdx > idx) activePhotoIdx--;
     relayoutPhotoAnchors();
     persistPhotos();
     renderPhotoUI();
@@ -2387,7 +2435,7 @@
       box.className = 'photo-thumb';
       const im = document.createElement('img');
       im.src = p.dataUrl;
-      im.onclick = () => openLightbox(idx);
+      im.onclick = () => { focusPhoto(idx); photoPanel.classList.remove('open'); photoBtn.classList.remove('active'); };
       const del = document.createElement('button');
       del.className = 'photo-del';
       del.type = 'button';
@@ -2399,26 +2447,20 @@
     });
   }
 
-  function openLightbox(idx) {
+  function focusPhoto(idx) {
     if (!photos[idx]) return;
-    activeLightboxIdx = idx;
-    lightboxImg.src = photos[idx].dataUrl;
-    lightboxCaption.textContent = `CHRISTMAS MEMORY · ${idx + 1} / ${photos.length}`;
-    photoLightbox.classList.add('open');
-    if (audioCtx && audioCtx.state === 'running') playChime(CHIME_NOTES[5], 0.12, 2.4);
+    activePhotoIdx = (activePhotoIdx === idx) ? -1 : idx;
+    if (activePhotoIdx !== -1 && audioCtx && audioCtx.state === 'running') playChime(CHIME_NOTES[5], 0.12, 2.4);
   }
-  function closeLightbox() {
-    activeLightboxIdx = -1;
-    photoLightbox.classList.remove('open');
-  }
-  photoLightbox.addEventListener('click', closeLightbox);
+  function openLightbox(idx) { focusPhoto(idx); }
+  function closeLightbox() { activePhotoIdx = -1; }
 
   function hitTestPhoto(clientX, clientY) {
     let bestIdx = -1, bestZ = 999;
     for (let i = 0; i < photos.length; i++) {
       const p = photos[i];
       if (!p.visible) continue;
-      if (Math.abs(clientX - p.sx) <= p.w * 0.55 && Math.abs(clientY - p.sy) <= p.h * 0.55) {
+      if (Math.abs(clientX - p.sx) <= p.sw * 0.55 && Math.abs(clientY - p.sy) <= p.sh * 0.55) {
         if (p.zCam < bestZ) { bestZ = p.zCam; bestIdx = i; }
       }
     }
@@ -2444,100 +2486,121 @@
     }
     photoInput.value = '';
     renderPhotoUI();
-    if (added > 0) showToast(`已挂上 ${added} 张照片到圣诞树`);
+    if (added > 0) showToast(`已挂上 ${added} 张金色相框照片`);
   });
 
-  // Render crisp 3D-projected golden Polaroid cards on cleared 2D canvas every frame (100% zero trail!)
-  function update3DPhotos(view, proj, time) {
-    const vw = window.innerWidth, vh = window.innerHeight;
-    pCtx.clearRect(0, 0, vw, vh);
+  // Render true 3D metallic-gold framed photos natively inside WebGL2 (exact reference project behavior!)
+  function draw3DPhotos(view, proj, eye, target, time, dt) {
     if (!photos.length) { frontMostPhotoIdx = -1; return; }
-
     const introFade = stateTo === 0 ? Math.max(0, Math.min(1, (introTime - 4.4) / 1.4)) : 1.0;
     if (introFade <= 0.01) { frontMostPhotoIdx = -1; return; }
 
-    const baseCardW = vw < 700 ? 74 : 96;
-    const baseCardH = vw < 700 ? 84 : 108;
-    const order = [];
+    // Camera basis vectors for flying zoomed photo smoothly in front of camera
+    let fx = target[0]-eye[0], fy = target[1]-eye[1], fz = target[2]-eye[2];
+    const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+    let rx = -fz, ry = 0, rz = fx;
+    const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; rz /= rl;
+    let ux = ry*fz - rz*fy, uy = rz*fx - rx*fz, uz = rx*fy - ry*fx;
+
+    const kLerp = 1.0 - Math.exp(-dt * 6.0);
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const renderList = [];
     let bestZ = 999, bestIdx = -1;
 
     for (let i = 0; i < photos.length; i++) {
       const p = photos[i];
       p.visible = false;
-      if (!p.loaded) continue;
+      if (!p.tex) continue;
 
-      let wx, wy, wz;
-      if (stateTo === 0) {
-        const r = Math.pow(1.0 - p.t, 0.90) * 2.72 + 0.45;
-        const a = p.ang + time * 0.14;
-        wx = Math.cos(a) * r;
-        wz = Math.sin(a) * r;
-        wy = TREE_BOTTOM + p.t * TREE_HEIGHT + Math.sin(time * 1.4 + p.phase) * 0.08;
+      const isFocused = (i === activePhotoIdx);
+      let tx, ty, tz, tRight, tUp, tScale;
+      if (isFocused) {
+        // Fly smoothly right in front of the camera & face camera head-on (just like reference project!)
+        const flyDist = Math.min(4.2, cam.dist * 0.42);
+        tx = eye[0] + fx * flyDist;
+        ty = eye[1] + fy * flyDist;
+        tz = eye[2] + fz * flyDist;
+        tRight = [rx, ry, rz];
+        tUp = [ux, uy, uz];
+        tScale = (vw < 700 ? 1.55 : 2.15);
       } else {
-        const a = p.ang + time * 0.18;
-        const r = 4.25;
-        wx = Math.cos(a) * r;
-        wz = Math.sin(a) * r;
-        wy = 0.25 + Math.sin(a * 2.0 + time) * 0.85;
+        // Orbit gracefully in a 3D gallery ring around the Christmas tree, facing outward!
+        const R = (stateTo === 0) ? 3.85 : 4.55;
+        const a = p.ang + time * 0.14;
+        tx = Math.sin(a) * R;
+        tz = Math.cos(a) * R;
+        ty = p.yBase + Math.sin(time * 1.2 + p.phase) * 0.12;
+        // Tangent right vector so the golden frame faces outward around the circle in true 3D!
+        tRight = [Math.cos(a), 0, -Math.sin(a)];
+        tUp = [0, 1, 0];
+        tScale = 1.05;
       }
 
-      const vx = view[0]*wx + view[4]*wy + view[8]*wz  + view[12];
-      const vy = view[1]*wx + view[5]*wy + view[9]*wz  + view[13];
-      const vz = view[2]*wx + view[6]*wy + view[10]*wz + view[14];
+      p.pos[0] = lerp(p.pos[0], tx, kLerp);
+      p.pos[1] = lerp(p.pos[1], ty, kLerp);
+      p.pos[2] = lerp(p.pos[2], tz, kLerp);
+      p.right[0] = lerp(p.right[0], tRight[0], kLerp);
+      p.right[1] = lerp(p.right[1], tRight[1], kLerp);
+      p.right[2] = lerp(p.right[2], tRight[2], kLerp);
+      const rLen = Math.hypot(p.right[0], p.right[1], p.right[2]) || 1;
+      p.right[0] /= rLen; p.right[1] /= rLen; p.right[2] /= rLen;
+      p.up[0] = lerp(p.up[0], tUp[0], kLerp);
+      p.up[1] = lerp(p.up[1], tUp[1], kLerp);
+      p.up[2] = lerp(p.up[2], tUp[2], kLerp);
+      const uLen = Math.hypot(p.up[0], p.up[1], p.up[2]) || 1;
+      p.up[0] /= uLen; p.up[1] /= uLen; p.up[2] /= uLen;
+      p.scale = lerp(p.scale, tScale, kLerp);
+
+      // View-space Z for back-to-front sorting & click hit-testing
+      const vx = view[0]*p.pos[0] + view[4]*p.pos[1] + view[8]*p.pos[2]  + view[12];
+      const vy = view[1]*p.pos[0] + view[5]*p.pos[1] + view[9]*p.pos[2]  + view[13];
+      const vz = view[2]*p.pos[0] + view[6]*p.pos[1] + view[10]*p.pos[2] + view[14];
       const zCam = -vz;
-      if (zCam < 1.2) continue;
+      if (zCam < 0.8) continue;
 
       const cx = proj[0]*vx + proj[4]*vy + proj[8]*vz  + proj[12];
       const cy = proj[1]*vx + proj[5]*vy + proj[9]*vz  + proj[13];
       const cw = proj[3]*vx + proj[7]*vy + proj[11]*vz + proj[15];
-      const sx = (cx / cw * 0.5 + 0.5) * vw;
-      const sy = (0.5 - cy / cw * 0.5) * vh;
+      p.sx = (cx / cw * 0.5 + 0.5) * vw;
+      p.sy = (0.5 - cy / cw * 0.5) * vh;
+      const worldW = p.scale * Math.sqrt(p.aspect);
+      const worldH = p.scale / Math.sqrt(p.aspect);
+      const pxPerUnit = (vh * 0.5) / (zCam * Math.tan(23 * Math.PI / 180));
+      p.sw = worldW * pxPerUnit;
+      p.sh = worldH * pxPerUnit;
+      p.zCam = zCam;
+      p.visible = true;
 
-      const sc = Math.max(0.44, Math.min(1.25, 9.5 / zCam));
-      const behind = zCam > cam.dist + 0.4 ? Math.max(0.32, 1.0 - (zCam - cam.dist - 0.4) * 0.22) : 1.0;
-      p.sx = sx; p.sy = sy; p.w = baseCardW * sc; p.h = baseCardH * sc; p.zCam = zCam; p.visible = true;
-      order.push({ p, alpha: behind * introFade });
+      renderList.push({ p, worldW, worldH, isFocused });
       if (zCam < bestZ) { bestZ = zCam; bestIdx = i; }
     }
     frontMostPhotoIdx = bestIdx;
+    if (!renderList.length) return;
 
-    // Back-to-front painter's sort
-    order.sort((a, b) => b.p.zCam - a.p.zCam);
+    // Sort back-to-front (focused photo always drawn on top)
+    renderList.sort((a, b) => (a.isFocused ? 1 : b.isFocused ? -1 : b.p.zCam - a.p.zCam));
 
-    for (const item of order) {
-      const { p, alpha } = item;
-      const x = p.sx - p.w * 0.5, y = p.sy - p.h * 0.5;
-      const pad = Math.max(3, p.w * 0.055);
-      const botPad = Math.max(8, p.h * 0.13);
-      const rad = Math.max(5, p.w * 0.10);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(progPhoto);
+    gl.uniformMatrix4fv(uPhoto.proj, false, proj);
+    gl.uniformMatrix4fv(uPhoto.view, false, view);
+    gl.uniform1f(uPhoto.time, time);
+    gl.bindVertexArray(photoQuadVAO);
 
-      pCtx.save();
-      pCtx.globalAlpha = alpha;
-      // Soft dark-gold card backing
-      pCtx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      pCtx.shadowBlur = 16;
-      pCtx.shadowOffsetY = 6;
-      drawRoundedRect(pCtx, x, y, p.w, p.h, rad);
-      pCtx.fillStyle = 'rgba(14, 18, 30, 0.92)';
-      pCtx.fill();
-
-      // Crisp golden border
-      pCtx.shadowBlur = 0; pCtx.shadowOffsetY = 0;
-      pCtx.lineWidth = 1.4;
-      pCtx.strokeStyle = 'rgba(246, 211, 139, 0.62)';
-      pCtx.stroke();
-
-      // Clipped center-crop photo image
-      const ix = x + pad, iy = y + pad, iw = p.w - pad * 2, ih = p.h - pad - botPad;
-      drawRoundedRect(pCtx, ix, iy, iw, ih, Math.max(3, rad * 0.6));
-      pCtx.clip();
-      const im = p.img;
-      const srcRatio = im.width / im.height, dstRatio = iw / ih;
-      let sw = im.width, sh = im.height, sx0 = 0, sy0 = 0;
-      if (srcRatio > dstRatio) { sw = im.height * dstRatio; sx0 = (im.width - sw) * 0.5; }
-      else { sh = im.width / dstRatio; sy0 = (im.height - sh) * 0.5; }
-      pCtx.drawImage(im, sx0, sy0, sw, sh, ix, iy, iw, ih);
-      pCtx.restore();
+    for (const item of renderList) {
+      const { p, worldW, worldH, isFocused } = item;
+      const behind = (!isFocused && p.zCam > cam.dist + 0.5) ? Math.max(0.42, 1.0 - (p.zCam - cam.dist - 0.5) * 0.16) : 0.96;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, p.tex);
+      gl.uniform1i(uPhoto.tex, 0);
+      gl.uniform3fv(uPhoto.center, p.pos);
+      gl.uniform3fv(uPhoto.right, p.right);
+      gl.uniform3fv(uPhoto.up, p.up);
+      gl.uniform2f(uPhoto.scale, worldW, worldH);
+      gl.uniform1f(uPhoto.alpha, behind * introFade);
+      gl.uniform1f(uPhoto.highlight, isFocused ? 1.0 : 0.0);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
   }
 
@@ -2641,7 +2704,7 @@
         setMorphState(0);
       } else if (gName === 'OPEN') {
         gestureStatus.textContent = '🖐 张开手掌 · 圣诞雪晶绽放';
-        if (activeLightboxIdx !== -1) closeLightbox();
+        if (activePhotoIdx !== -1) closeLightbox();
         else setMorphState(2);
       } else if (gName === 'PINCH') {
         if (photos.length > 0 && frontMostPhotoIdx !== -1) {
@@ -2770,7 +2833,6 @@
     const proj = mat4Perspective(fovy, aspect, 0.1, 80.0);
     const view = mat4LookAt(eye, target, [0, 1, 0]);
     updatePointerRay(eye, target, fovy, aspect);
-    update3DPhotos(view, proj, elapsed);
 
     const useBloom = fboScene && fboScene.ok && fboTightA && fboTightA.ok && fboWideB && fboWideB.ok;
     // PASS 1: Scene
@@ -2800,6 +2862,7 @@
     gl.uniform1f(uP.audioBass, smoothBass); gl.uniform1f(uP.audioMid, smoothMid); gl.uniform1f(uP.audioHigh, smoothHigh);
     gl.bindVertexArray(particleVAO);
     gl.drawArrays(gl.POINTS, 0, TOTAL_PARTICLES);
+    draw3DPhotos(view, proj, eye, target, elapsed, dt);
 
     if (!useBloom) return;
     // PASS 2: Bloom
