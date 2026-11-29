@@ -2010,7 +2010,7 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AC();
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.55;
+    masterGain.gain.value = 0.88;
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.84;
@@ -2028,7 +2028,7 @@
     delayL.connect(analyser); delayR.connect(analyser);
   }
 
-  function playChime(freq, volume = 0.13, duration = 2.6) {
+  function playChime(freq, volume = 0.22, duration = 2.6) {
     if (!audioCtx || audioCtx.state !== 'running') return;
     const now = audioCtx.currentTime;
     const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
@@ -2039,7 +2039,7 @@
     g1.gain.exponentialRampToValueAtTime(volume, now + 0.016);
     g1.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     g2.gain.setValueAtTime(0.0001, now);
-    g2.gain.exponentialRampToValueAtTime(volume * 0.15, now + 0.012);
+    g2.gain.exponentialRampToValueAtTime(volume * 0.16, now + 0.012);
     g2.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.45);
     o1.connect(g1); o2.connect(g2); g1.connect(masterGain); g2.connect(masterGain);
     o1.start(now); o2.start(now); o1.stop(now + duration + 0.05); o2.stop(now + duration * 0.5 + 0.05);
@@ -2050,8 +2050,8 @@
     if (musicRunning) return;
     musicRunning = true;
     const now = audioCtx.currentTime;
-    const pf = audioCtx.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 620;
-    const pg = audioCtx.createGain(); pg.gain.setValueAtTime(0.0001, now); pg.gain.linearRampToValueAtTime(0.055, now + 2.0);
+    const pf = audioCtx.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 680;
+    const pg = audioCtx.createGain(); pg.gain.setValueAtTime(0.0001, now); pg.gain.linearRampToValueAtTime(0.088, now + 1.6);
     pf.connect(pg); pg.connect(masterGain);
     padNodes = [130.81, 196.00, 329.63].map((f, i) => {
       const o = audioCtx.createOscillator();
@@ -2064,7 +2064,7 @@
       if (!musicRunning) return;
       const [freq, ms] = SILENT_NIGHT[melodyStep % SILENT_NIGHT.length];
       melodyStep++;
-      playChime(freq, 0.12, 2.8);
+      playChime(freq, 0.24, 2.8);
       musicTimer = setTimeout(tick, ms);
     };
     tick();
@@ -2250,36 +2250,55 @@
     else { userMutedMusic = false; startMusicBox(); audioBtn.classList.add('active'); showToast('平安夜八音盒声景已开启'); }
   });
 
-  // Default autoplay: start Silent Night celesta immediately, with automatic unlock on first gesture if browser blocks autoplay
+  // Default autoplay: start Silent Night celesta immediately, with full-event unlock on first gesture if browser blocks autoplay
   function initDefaultMusic() {
+    const UNLOCK_EVENTS = ['click', 'mousedown', 'pointerdown', 'touchstart', 'touchend', 'keydown'];
+    let unlocked = false;
     try {
       startMusicBox();
       audioBtn.classList.add('active');
     } catch (_) {}
+
+    const cleanup = () => {
+      unlocked = true;
+      UNLOCK_EVENTS.forEach(ev => window.removeEventListener(ev, unlockAudio, true));
+    };
+
     const unlockAudio = (e) => {
-      if (userMutedMusic) return;
+      if (unlocked || userMutedMusic) return;
       if (e && e.target && audioBtn.contains(e.target)) return;
       if (!musicRunning) {
         startMusicBox();
         audioBtn.classList.add('active');
       }
-      if (audioCtx && audioCtx.state === 'suspended') {
+      if (!audioCtx) return;
+      // Play 1-sample silent buffer to force-unlock iOS Safari Web Audio inside gesture handler
+      try {
+        const b = audioCtx.createBuffer(1, 1, 22050);
+        const s = audioCtx.createBufferSource();
+        s.buffer = b; s.connect(audioCtx.destination); s.start(0);
+      } catch (_) {}
+      if (audioCtx.state !== 'running') {
         audioCtx.resume().then(() => {
-          if (musicRunning && !userMutedMusic) {
+          if (audioCtx && audioCtx.state === 'running' && musicRunning && !userMutedMusic) {
+            cleanup();
             const [freq] = SILENT_NIGHT[melodyStep % SILENT_NIGHT.length];
-            playChime(freq, 0.12, 2.8);
+            playChime(freq, 0.24, 2.8);
           }
         }).catch(() => {});
-      }
-      if (audioCtx && audioCtx.state === 'running') {
-        window.removeEventListener('pointerdown', unlockAudio, true);
-        window.removeEventListener('touchstart', unlockAudio, true);
-        window.removeEventListener('keydown', unlockAudio, true);
+      } else {
+        cleanup();
       }
     };
-    window.addEventListener('pointerdown', unlockAudio, true);
-    window.addEventListener('touchstart', unlockAudio, true);
-    window.addEventListener('keydown', unlockAudio, true);
+
+    if (!audioCtx || audioCtx.state !== 'running') {
+      UNLOCK_EVENTS.forEach(ev => window.addEventListener(ev, unlockAudio, true));
+      setTimeout(() => {
+        if (!userMutedMusic && (!audioCtx || audioCtx.state !== 'running')) {
+          showToast('轻触画面任意处，开启《平安夜》八音盒 ♪');
+        }
+      }, 900);
+    }
   }
   initDefaultMusic();
   micBtn.addEventListener('click', toggleMic);
