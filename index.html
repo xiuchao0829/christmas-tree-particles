@@ -1301,28 +1301,34 @@
   uniform sampler2D uTex;
   uniform float uAlpha;
   uniform float uHighlight;
+  uniform float uDepthDim;
   uniform float uTime;
 
   void main() {
     // Flip Y for HTML image orientation
     vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-    float bx = 0.065, by = 0.065;
+    float bx = 0.068, by = 0.068;
+    float gx = 0.080, gy = 0.080;
     bool isFrame = (uv.x < bx || uv.x > 1.0 - bx || uv.y < by || uv.y > 1.0 - by);
+    bool isGroove = !isFrame && (uv.x < gx || uv.x > 1.0 - gx || uv.y < gy || uv.y > 1.0 - gy);
     if (isFrame) {
-      // Metallic 24k brushed gold frame (#FFD700 -> #FFF0A8) matching reference project
-      float sheen = 0.5 + 0.5 * sin((uv.x + uv.y) * 9.0 - uTime * 1.6);
+      // Sculpted 24k brushed champagne-gold frame with subtle bevel & diagonal sheen
+      float sheen = 0.5 + 0.5 * sin((uv.x * 1.1 + uv.y * 0.9) * 8.5 - uTime * 1.4);
       float edgeBevel = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)) / bx;
-      vec3 goldDark = vec3(0.76, 0.56, 0.16);
-      vec3 goldBright = vec3(1.00, 0.88, 0.48);
-      vec3 col = mix(goldDark, goldBright, 0.45 + 0.45 * sheen + 0.25 * uHighlight);
-      col *= (0.78 + 0.28 * smoothstep(0.0, 0.5, edgeBevel));
+      vec3 goldDark = vec3(0.68, 0.49, 0.14);
+      vec3 goldBright = vec3(1.00, 0.89, 0.52);
+      vec3 col = mix(goldDark, goldBright, 0.42 + 0.48 * sheen + 0.25 * uHighlight);
+      col *= (0.72 + 0.34 * smoothstep(0.0, 0.55, edgeBevel)) * uDepthDim;
       fragColor = vec4(col, uAlpha);
+    } else if (isGroove) {
+      // Dark inner frame recess for physical 3D depth
+      fragColor = vec4(vec3(0.03, 0.025, 0.02) * uDepthDim, uAlpha);
     } else {
-      vec2 iuv = vec2((uv.x - bx) / (1.0 - 2.0 * bx), (uv.y - by) / (1.0 - 2.0 * by));
+      vec2 iuv = vec2((uv.x - gx) / (1.0 - 2.0 * gx), (uv.y - gy) / (1.0 - 2.0 * gy));
       vec3 texCol = texture(uTex, iuv).rgb;
       // Convert sRGB photo texture to linear space so ACES + 2.2 gamma displays true natural colors!
       texCol = pow(texCol, vec3(2.2));
-      fragColor = vec4(texCol * (0.94 + 0.10 * uHighlight), uAlpha);
+      fragColor = vec4(texCol * (0.96 + 0.10 * uHighlight) * uDepthDim, uAlpha);
     }
   }`;
   const progPhoto = createProgram(PHOTO_VS, PHOTO_FS);
@@ -1336,6 +1342,7 @@
     tex: gl.getUniformLocation(progPhoto, 'uTex'),
     alpha: gl.getUniformLocation(progPhoto, 'uAlpha'),
     highlight: gl.getUniformLocation(progPhoto, 'uHighlight'),
+    depthDim: gl.getUniformLocation(progPhoto, 'uDepthDim'),
     time: gl.getUniformLocation(progPhoto, 'uTime')
   };
   const photoQuadVAO = gl.createVertexArray();
@@ -2313,8 +2320,7 @@
     gl.uniform1i(uBlurTex, 0); gl.uniform2f(uBlurDir, dx / dstFBO.w, dy / dstFBO.h); drawFullscreen();
   }
 
-  function frame(now) {
-    /* ============================================================================
+  /* ============================================================================
    * 10. PHOTO UPLOAD & 3D FLOATING MEMORY ORNAMENTS (LocalStorage Persistent)
    * ========================================================================== */
   const PHOTO_STORAGE_KEY = 'noel_lumiere_photos_v1';
@@ -2327,9 +2333,10 @@
   const photoGrid = document.getElementById('photoGrid');
   const photoCount = document.getElementById('photoCount');
 
-  let photos = []; // { id, dataUrl, tex, aspect, ang, yBase, phase, pos, rotY, scale, sx, sy, sw, sh, zCam, visible }
+  let photos = []; // { id, dataUrl, tex, aspect, ang, yBase, radius, phase, pos, right, up, scale, sx, sy, sw, sh, zCam, visible }
   let activePhotoIdx = -1;
   let frontMostPhotoIdx = -1;
+  let photoBackList = [], photoFrontList = [];
 
   function createPhotoTexture(img) {
     const tex = gl.createTexture();
@@ -2387,8 +2394,8 @@
     const rec = {
       id: Date.now() + Math.random(),
       dataUrl, tex: null, aspect: 1.0,
-      ang: 0, yBase: 0, phase: idx * 1.15,
-      pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], scale: 1.0,
+      ang: 0, yBase: 0, radius: 3.0, phase: idx * 1.37,
+      pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], scale: 0.78,
       sx: 0, sy: 0, sw: 0, sh: 0, zCam: 99, visible: false
     };
     const img = new Image();
@@ -2404,12 +2411,17 @@
 
   function relayoutPhotoAnchors() {
     const n = Math.max(1, photos.length);
+    // Staggered 3D conical gallery hung closely around the Christmas tree:
+    // Rotates 1:1 with the tree (anchored in tree world space) with near-big / far-small depth!
     photos.forEach((p, i) => {
-      p.ang = (i / n) * Math.PI * 2.0;
-      // Graceful staggered heights around the tree like reference project
-      p.yBase = -0.85 + ((i % 3) - 1) * 1.15 + ((i % 2) ? 0.25 : -0.25);
-      const R = 3.85;
-      p.pos = [Math.sin(p.ang) * R, p.yBase, Math.cos(p.ang) * R];
+      p.ang = (i / n) * Math.PI * 2.0 + 0.32;
+      const hFrac = ((i * 0.6180339887 + 0.22) % 1.0);
+      p.yBase = -1.65 + hFrac * 3.65; // Staggered from lower boughs (-1.65) to upper crown (+2.00)
+      // Hugging the tree's conical silhouette closely (3.55 at base -> 2.20 near upper boughs)
+      p.radius = 3.55 - hFrac * 1.35;
+      p.pos = [Math.sin(p.ang) * p.radius, p.yBase, Math.cos(p.ang) * p.radius];
+      p.right = [Math.cos(p.ang), 0, -Math.sin(p.ang)];
+      p.up = [-Math.sin(p.ang) * 0.10, 0.995, -Math.cos(p.ang) * 0.10];
     });
   }
 
@@ -2486,14 +2498,14 @@
     }
     photoInput.value = '';
     renderPhotoUI();
-    if (added > 0) showToast(`已挂上 ${added} 张金色相框照片`);
+    if (added > 0) showToast(`已将 ${added} 张照片挂上圣诞树`);
   });
 
-  // Render true 3D metallic-gold framed photos natively inside WebGL2 (exact reference project behavior!)
-  function draw3DPhotos(view, proj, eye, target, time, dt) {
+  // Update 3D photo transforms & split into back-of-tree vs front-of-tree layers for real 3D occlusion!
+  function prepare3DPhotos(view, proj, eye, target, time, dt) {
+    photoBackList.length = 0;
+    photoFrontList.length = 0;
     if (!photos.length) { frontMostPhotoIdx = -1; return; }
-    const introFade = stateTo === 0 ? Math.max(0, Math.min(1, (introTime - 4.4) / 1.4)) : 1.0;
-    if (introFade <= 0.01) { frontMostPhotoIdx = -1; return; }
 
     // Camera basis vectors for flying zoomed photo smoothly in front of camera
     let fx = target[0]-eye[0], fy = target[1]-eye[1], fz = target[2]-eye[2];
@@ -2502,9 +2514,10 @@
     const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; rz /= rl;
     let ux = ry*fz - rz*fy, uy = rz*fx - rx*fz, uz = rx*fy - ry*fx;
 
-    const kLerp = 1.0 - Math.exp(-dt * 6.0);
+    const kLerp = 1.0 - Math.exp(-dt * 6.5);
     const vw = window.innerWidth, vh = window.innerHeight;
-    const renderList = [];
+    // Depth of the tree's central axis in view space to separate behind-tree vs in-front-of-tree photos
+    const treeCenterZ = -(view[6] * 0.42 + view[14]);
     let bestZ = 999, bestIdx = -1;
 
     for (let i = 0; i < photos.length; i++) {
@@ -2512,28 +2525,38 @@
       p.visible = false;
       if (!p.tex) continue;
 
+      // Appear together with the reindeer sleigh (reindeer start blooming around introTime = 4.75s)
+      let pFade = 1.0;
+      if (stateTo === 0 && introTime < 8.5) {
+        const birthRaw = Math.max(0, Math.min(1, (introTime - (4.75 + i * 0.12)) / 1.15));
+        pFade = birthRaw * birthRaw * birthRaw * (birthRaw * (birthRaw * 6.0 - 15.0) + 10.0);
+      }
+      if (pFade <= 0.01) continue;
+
       const isFocused = (i === activePhotoIdx);
       let tx, ty, tz, tRight, tUp, tScale;
       if (isFocused) {
-        // Fly smoothly right in front of the camera & face camera head-on (just like reference project!)
+        // Fly smoothly right in front of the camera & face camera head-on
         const flyDist = Math.min(4.2, cam.dist * 0.42);
         tx = eye[0] + fx * flyDist;
         ty = eye[1] + fy * flyDist;
         tz = eye[2] + fz * flyDist;
         tRight = [rx, ry, rz];
         tUp = [ux, uy, uz];
-        tScale = (vw < 700 ? 1.55 : 2.15);
+        tScale = (vw < 700 ? 1.55 : 2.18);
       } else {
-        // Orbit gracefully in a 3D gallery ring around the Christmas tree, facing outward!
-        const R = (stateTo === 0) ? 3.85 : 4.55;
-        const a = p.ang + time * 0.14;
-        tx = Math.sin(a) * R;
-        tz = Math.cos(a) * R;
-        ty = p.yBase + Math.sin(time * 1.2 + p.phase) * 0.12;
-        // Tangent right vector so the golden frame faces outward around the circle in true 3D!
-        tRight = [Math.cos(a), 0, -Math.sin(a)];
-        tUp = [0, 1, 0];
-        tScale = 1.05;
+        // Hung closely around the Christmas tree in world space — rotates 1:1 with the tree!
+        const rScale = (stateTo === 0) ? 1.0 : 1.32;
+        const inv = 1.0 - pFade;
+        const ang = p.ang + inv * 0.95;
+        const R = p.radius * rScale * (1.0 + inv * 0.32);
+        tx = Math.sin(ang) * R;
+        tz = Math.cos(ang) * R;
+        ty = p.yBase + Math.sin(time * 1.15 + p.phase) * 0.07 - inv * 0.65;
+        // True 3D tangent plane facing outward around the tree cone (natural perspective slant on sides!)
+        tRight = [Math.cos(ang), 0, -Math.sin(ang)];
+        tUp = [-Math.sin(ang) * 0.10, 0.995, -Math.cos(ang) * 0.10];
+        tScale = 0.78 * (0.22 + 0.78 * pFade);
       }
 
       p.pos[0] = lerp(p.pos[0], tx, kLerp);
@@ -2551,7 +2574,7 @@
       p.up[0] /= uLen; p.up[1] /= uLen; p.up[2] /= uLen;
       p.scale = lerp(p.scale, tScale, kLerp);
 
-      // View-space Z for back-to-front sorting & click hit-testing
+      // View-space Z for real near/far depth, occlusion split & click hit-testing
       const vx = view[0]*p.pos[0] + view[4]*p.pos[1] + view[8]*p.pos[2]  + view[12];
       const vy = view[1]*p.pos[0] + view[5]*p.pos[1] + view[9]*p.pos[2]  + view[13];
       const vz = view[2]*p.pos[0] + view[6]*p.pos[1] + view[10]*p.pos[2] + view[14];
@@ -2571,15 +2594,25 @@
       p.zCam = zCam;
       p.visible = true;
 
-      renderList.push({ p, worldW, worldH, isFocused });
+      // Atmospheric depth cue: bright & crisp near camera, gently softened on the far side of the tree
+      const depthNorm = Math.max(0, Math.min(1, (zCam - (treeCenterZ - 3.55)) / 7.1));
+      const depthDim = isFocused ? 1.08 : (1.06 - depthNorm * 0.44);
+      const alpha = (isFocused ? 0.99 : (0.98 - depthNorm * 0.24)) * pFade;
+
+      const item = { p, worldW, worldH, isFocused, depthDim, alpha };
+      if (!isFocused && zCam > treeCenterZ + 0.15) photoBackList.push(item);
+      else photoFrontList.push(item);
       if (zCam < bestZ) { bestZ = zCam; bestIdx = i; }
     }
     frontMostPhotoIdx = bestIdx;
-    if (!renderList.length) return;
+    // Sort back-to-front within each layer (focused photo always on top)
+    photoBackList.sort((a, b) => b.p.zCam - a.p.zCam);
+    photoFrontList.sort((a, b) => (a.isFocused ? 1 : b.isFocused ? -1 : b.p.zCam - a.p.zCam));
+  }
 
-    // Sort back-to-front (focused photo always drawn on top)
-    renderList.sort((a, b) => (a.isFocused ? 1 : b.isFocused ? -1 : b.p.zCam - a.p.zCam));
-
+  function renderPhotoLayer(list, view, proj, time) {
+    if (!list.length) return;
+    gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(progPhoto);
@@ -2588,9 +2621,8 @@
     gl.uniform1f(uPhoto.time, time);
     gl.bindVertexArray(photoQuadVAO);
 
-    for (const item of renderList) {
-      const { p, worldW, worldH, isFocused } = item;
-      const behind = (!isFocused && p.zCam > cam.dist + 0.5) ? Math.max(0.42, 1.0 - (p.zCam - cam.dist - 0.5) * 0.16) : 0.96;
+    for (const item of list) {
+      const { p, worldW, worldH, isFocused, depthDim, alpha } = item;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, p.tex);
       gl.uniform1i(uPhoto.tex, 0);
@@ -2598,8 +2630,9 @@
       gl.uniform3fv(uPhoto.right, p.right);
       gl.uniform3fv(uPhoto.up, p.up);
       gl.uniform2f(uPhoto.scale, worldW, worldH);
-      gl.uniform1f(uPhoto.alpha, behind * introFade);
+      gl.uniform1f(uPhoto.alpha, alpha);
       gl.uniform1f(uPhoto.highlight, isFocused ? 1.0 : 0.0);
+      gl.uniform1f(uPhoto.depthDim, depthDim);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
   }
@@ -2778,7 +2811,8 @@
     else if (e.key === 'Escape') { closeLightbox(); photoPanel.classList.remove('open'); photoBtn.classList.remove('active'); }
   });
 
-  requestAnimationFrame(frame);
+  function frame(now) {
+    requestAnimationFrame(frame);
     const dt = Math.min((now - lastTime) * 0.001, 0.05); lastTime = now; elapsed += dt;
 
     if (cam.autoRotate && !cam.dragging) cam.targetYaw += dt * 0.22;
@@ -2845,6 +2879,10 @@
     gl.uniform1f(uBg.aspect, aspect); gl.uniform1f(uBg.audioBass, smoothBass);
     drawFullscreen();
 
+    // Prepare 3D photos & render far-side photos BEHIND the Christmas tree particles first
+    prepare3DPhotos(view, proj, eye, target, elapsed, dt);
+    renderPhotoLayer(photoBackList, view, proj, elapsed);
+
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(progParticles);
     gl.uniformMatrix4fv(uP.proj, false, proj); gl.uniformMatrix4fv(uP.view, false, view);
@@ -2862,7 +2900,9 @@
     gl.uniform1f(uP.audioBass, smoothBass); gl.uniform1f(uP.audioMid, smoothMid); gl.uniform1f(uP.audioHigh, smoothHigh);
     gl.bindVertexArray(particleVAO);
     gl.drawArrays(gl.POINTS, 0, TOTAL_PARTICLES);
-    draw3DPhotos(view, proj, eye, target, elapsed, dt);
+
+    // Render near-side & focused photos IN FRONT of the Christmas tree particles
+    renderPhotoLayer(photoFrontList, view, proj, elapsed);
 
     if (!useBloom) return;
     // PASS 2: Bloom
