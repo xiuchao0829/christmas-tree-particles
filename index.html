@@ -337,41 +337,15 @@
   }
   .toast.show { opacity: 1; transform: translateY(0); }
 
-  /* 3D Floating Photo Ornaments */
-  #photo-stage {
+  /* 3D Floating Photo Ornaments (Dedicated 2D Canvas with per-frame clearRect: zero smear!) */
+  #photo-canvas {
     position: fixed;
     inset: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
     z-index: 6;
-    overflow: hidden;
-  }
-  .photo-card {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 96px;
-    padding: 5px 5px 14px 5px;
-    border-radius: 10px;
-    background: rgba(14, 18, 30, 0.94);
-    border: 1.5px solid rgba(246, 211, 139, 0.58);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
-    pointer-events: auto;
-    cursor: pointer;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    contain: layout style paint;
-  }
-  .photo-card:hover {
-    border-color: var(--accent);
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), 0 0 26px var(--accent-glow);
-  }
-  .photo-card img {
-    width: 100%;
-    height: 86px;
-    object-fit: cover;
-    border-radius: 6px;
     display: block;
-    pointer-events: none;
   }
 
   /* Icon button badge */
@@ -631,14 +605,13 @@
     .wish-btn { padding: 6px 11px; font-size: 11.5px; }
     .photo-panel { top: 108px; right: 16px; width: calc(100vw - 32px); }
     .gesture-pip { bottom: 116px; left: 14px; width: 148px; }
-    .photo-card { width: 74px; padding: 4px 4px 10px 4px; }
-    .photo-card img { height: 66px; }
+
   }
 </style>
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
-  <div id="photo-stage"></div>
+  <canvas id="photo-canvas"></canvas>
 
   <!-- Hero Photo Lightbox -->
   <div class="photo-lightbox" id="photoLightbox">
@@ -2150,7 +2123,11 @@
   canvas.addEventListener('pointerup', (e) => {
     const moved = Math.hypot(e.clientX - cam.downX, e.clientY - cam.downY);
     cam.dragging = false;
-    if (moved < 7 && performance.now() - cam.downTime < 320) triggerShockwave(e.clientX, e.clientY);
+    if (moved < 7 && performance.now() - cam.downTime < 320) {
+      const hitIdx = hitTestPhoto(e.clientX, e.clientY);
+      if (hitIdx !== -1) openLightbox(hitIdx);
+      else triggerShockwave(e.clientX, e.clientY);
+    }
   });
   canvas.addEventListener('pointerleave', () => { cam.dragging = false; pointer.targetActive = 0.0; });
   canvas.addEventListener('wheel', (e) => {
@@ -2285,7 +2262,8 @@
    * ========================================================================== */
   const PHOTO_STORAGE_KEY = 'noel_lumiere_photos_v1';
   const MAX_PHOTOS = 12;
-  const photoStage = document.getElementById('photo-stage');
+  const photoCanvas = document.getElementById('photo-canvas');
+  const pCtx = photoCanvas.getContext('2d');
   const photoBtn = document.getElementById('photoBtn');
   const photoBadge = document.getElementById('photoBadge');
   const photoPanel = document.getElementById('photoPanel');
@@ -2297,8 +2275,28 @@
   const lightboxImg = document.getElementById('lightboxImg');
   const lightboxCaption = document.getElementById('lightboxCaption');
 
-  let photos = []; // { id, dataUrl, t, ang, phase, el }
+  let photos = []; // { id, dataUrl, img, loaded, t, ang, phase, sx, sy, w, h, zCam, visible }
   let activeLightboxIdx = -1;
+  let frontMostPhotoIdx = -1;
+
+  function resizePhotoCanvas() {
+    const pr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+    photoCanvas.width = Math.max(1, Math.floor(window.innerWidth * pr));
+    photoCanvas.height = Math.max(1, Math.floor(window.innerHeight * pr));
+    pCtx.setTransform(pr, 0, 0, pr, 0, 0);
+  }
+  window.addEventListener('resize', resizePhotoCanvas);
+  resizePhotoCanvas();
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
 
   function loadSavedPhotos() {
     try {
@@ -2346,26 +2344,17 @@
   function addPhotoRecord(dataUrl, shouldSave = true) {
     if (photos.length >= MAX_PHOTOS) return;
     const idx = photos.length;
-    const el = document.createElement('div');
-    el.className = 'photo-card';
-    const img = document.createElement('img');
-    img.src = dataUrl;
-    el.appendChild(img);
-    photoStage.appendChild(el);
-
+    const img = new Image();
     const rec = {
       id: Date.now() + Math.random(),
-      dataUrl,
-      el,
+      dataUrl, img, loaded: false,
       t: 0.14 + ((idx + 0.5) / Math.max(1, MAX_PHOTOS)) * 0.68,
       ang: idx * 2.399963,
-      phase: idx * 1.1
+      phase: idx * 1.1,
+      sx: 0, sy: 0, w: 0, h: 0, zCam: 99, visible: false
     };
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const curIdx = photos.indexOf(rec);
-      if (curIdx !== -1) openLightbox(curIdx);
-    });
+    img.onload = () => { rec.loaded = true; };
+    img.src = dataUrl;
     photos.push(rec);
     relayoutPhotoAnchors();
     if (shouldSave) persistPhotos();
@@ -2380,9 +2369,7 @@
   }
 
   function removePhoto(idx) {
-    const rec = photos[idx];
-    if (!rec) return;
-    rec.el.remove();
+    if (!photos[idx]) return;
     photos.splice(idx, 1);
     if (activeLightboxIdx === idx) closeLightbox();
     relayoutPhotoAnchors();
@@ -2426,6 +2413,18 @@
   }
   photoLightbox.addEventListener('click', closeLightbox);
 
+  function hitTestPhoto(clientX, clientY) {
+    let bestIdx = -1, bestZ = 999;
+    for (let i = 0; i < photos.length; i++) {
+      const p = photos[i];
+      if (!p.visible) continue;
+      if (Math.abs(clientX - p.sx) <= p.w * 0.55 && Math.abs(clientY - p.sy) <= p.h * 0.55) {
+        if (p.zCam < bestZ) { bestZ = p.zCam; bestIdx = i; }
+      }
+    }
+    return bestIdx;
+  }
+
   photoBtn.addEventListener('click', () => {
     const open = photoPanel.classList.toggle('open');
     photoBtn.classList.toggle('active', open);
@@ -2448,25 +2447,32 @@
     if (added > 0) showToast(`已挂上 ${added} 张照片到圣诞树`);
   });
 
-  // Project 3D photo ornaments each frame using exact WebGL2 view & proj matrices
-  let frontMostPhotoIdx = -1;
+  // Render crisp 3D-projected golden Polaroid cards on cleared 2D canvas every frame (100% zero trail!)
   function update3DPhotos(view, proj, time) {
-    if (!photos.length) { frontMostPhotoIdx = -1; return; }
     const vw = window.innerWidth, vh = window.innerHeight;
-    const isIntroHidden = (stateTo === 0 && introTime < 4.5);
+    pCtx.clearRect(0, 0, vw, vh);
+    if (!photos.length) { frontMostPhotoIdx = -1; return; }
+
     const introFade = stateTo === 0 ? Math.max(0, Math.min(1, (introTime - 4.4) / 1.4)) : 1.0;
+    if (introFade <= 0.01) { frontMostPhotoIdx = -1; return; }
+
+    const baseCardW = vw < 700 ? 74 : 96;
+    const baseCardH = vw < 700 ? 84 : 108;
+    const order = [];
     let bestZ = 999, bestIdx = -1;
 
     for (let i = 0; i < photos.length; i++) {
       const p = photos[i];
-      if (isIntroHidden) { p.el.style.opacity = '0'; continue; }
+      p.visible = false;
+      if (!p.loaded) continue;
+
       let wx, wy, wz;
       if (stateTo === 0) {
-        const r = Math.pow(1.0 - p.t, 0.90) * 2.72 + 0.42;
-        const a = p.ang + time * 0.10;
+        const r = Math.pow(1.0 - p.t, 0.90) * 2.72 + 0.45;
+        const a = p.ang + time * 0.14;
         wx = Math.cos(a) * r;
         wz = Math.sin(a) * r;
-        wy = TREE_BOTTOM + p.t * TREE_HEIGHT + Math.sin(time * 1.4 + p.phase) * 0.09;
+        wy = TREE_BOTTOM + p.t * TREE_HEIGHT + Math.sin(time * 1.4 + p.phase) * 0.08;
       } else {
         const a = p.ang + time * 0.18;
         const r = 4.25;
@@ -2475,32 +2481,64 @@
         wy = 0.25 + Math.sin(a * 2.0 + time) * 0.85;
       }
 
-      // Multiply by view matrix (column-major)
       const vx = view[0]*wx + view[4]*wy + view[8]*wz  + view[12];
       const vy = view[1]*wx + view[5]*wy + view[9]*wz  + view[13];
       const vz = view[2]*wx + view[6]*wy + view[10]*wz + view[14];
       const zCam = -vz;
-      if (zCam < 1.2) { p.el.style.opacity = '0'; continue; }
+      if (zCam < 1.2) continue;
 
-      // Multiply by proj matrix
       const cx = proj[0]*vx + proj[4]*vy + proj[8]*vz  + proj[12];
       const cy = proj[1]*vx + proj[5]*vy + proj[9]*vz  + proj[13];
       const cw = proj[3]*vx + proj[7]*vy + proj[11]*vz + proj[15];
       const sx = (cx / cw * 0.5 + 0.5) * vw;
       const sy = (0.5 - cy / cw * 0.5) * vh;
 
-      const scale = Math.max(0.44, Math.min(1.28, 9.4 / zCam));
-      // Smoothly dim when passing behind the tree center (zCam > cam.dist) for natural 3D orbit depth
-      const behindFactor = zCam > cam.dist + 0.4 ? Math.max(0.28, 1.0 - (zCam - cam.dist - 0.4) * 0.22) : 1.0;
-      const depthAlpha = behindFactor * introFade;
-      p.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
-      p.el.style.opacity = depthAlpha.toFixed(3);
-      const zi = Math.round(500 - zCam * 10);
-      if (p._lastZ !== zi) { p._lastZ = zi; p.el.style.zIndex = String(zi); }
-
+      const sc = Math.max(0.44, Math.min(1.25, 9.5 / zCam));
+      const behind = zCam > cam.dist + 0.4 ? Math.max(0.32, 1.0 - (zCam - cam.dist - 0.4) * 0.22) : 1.0;
+      p.sx = sx; p.sy = sy; p.w = baseCardW * sc; p.h = baseCardH * sc; p.zCam = zCam; p.visible = true;
+      order.push({ p, alpha: behind * introFade });
       if (zCam < bestZ) { bestZ = zCam; bestIdx = i; }
     }
     frontMostPhotoIdx = bestIdx;
+
+    // Back-to-front painter's sort
+    order.sort((a, b) => b.p.zCam - a.p.zCam);
+
+    for (const item of order) {
+      const { p, alpha } = item;
+      const x = p.sx - p.w * 0.5, y = p.sy - p.h * 0.5;
+      const pad = Math.max(3, p.w * 0.055);
+      const botPad = Math.max(8, p.h * 0.13);
+      const rad = Math.max(5, p.w * 0.10);
+
+      pCtx.save();
+      pCtx.globalAlpha = alpha;
+      // Soft dark-gold card backing
+      pCtx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      pCtx.shadowBlur = 16;
+      pCtx.shadowOffsetY = 6;
+      drawRoundedRect(pCtx, x, y, p.w, p.h, rad);
+      pCtx.fillStyle = 'rgba(14, 18, 30, 0.92)';
+      pCtx.fill();
+
+      // Crisp golden border
+      pCtx.shadowBlur = 0; pCtx.shadowOffsetY = 0;
+      pCtx.lineWidth = 1.4;
+      pCtx.strokeStyle = 'rgba(246, 211, 139, 0.62)';
+      pCtx.stroke();
+
+      // Clipped center-crop photo image
+      const ix = x + pad, iy = y + pad, iw = p.w - pad * 2, ih = p.h - pad - botPad;
+      drawRoundedRect(pCtx, ix, iy, iw, ih, Math.max(3, rad * 0.6));
+      pCtx.clip();
+      const im = p.img;
+      const srcRatio = im.width / im.height, dstRatio = iw / ih;
+      let sw = im.width, sh = im.height, sx0 = 0, sy0 = 0;
+      if (srcRatio > dstRatio) { sw = im.height * dstRatio; sx0 = (im.width - sw) * 0.5; }
+      else { sh = im.width / dstRatio; sy0 = (im.height - sh) * 0.5; }
+      pCtx.drawImage(im, sx0, sy0, sw, sh, ix, iy, iw, ih);
+      pCtx.restore();
+    }
   }
 
   loadSavedPhotos();
