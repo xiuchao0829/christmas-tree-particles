@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>NOËL LUMIÈRE · 精致粒子圣诞夜</title>
+<style>
+  :root {
+    --bg: #020409;
+    --glass: rgba(10, 14, 24, 0.52);
+    --glass-hover: rgba(20, 26, 44, 0.72);
+    --border: rgba(255, 244, 218, 0.15);
+    --border-active: rgba(246, 211, 139, 0.58);
+    --text-main: rgba(255, 250, 240, 0.95);
+    --text-sub: rgba(230, 224, 210, 0.58);
+    --accent: #f6d38b;
+    --accent-glow: rgba(246, 211, 139, 0.36);
+    --serif: "Didot", "Bodoni MT", "Cormorant Garamond", "Songti SC", "STSong", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text-main);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #gl-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  #gl-canvas:active { cursor: grabbing; }
+
+  .hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .hud.hidden { opacity: 0; }
+  .hud.hidden * { pointer-events: none !important; }
+
+  .brand {
+    position: fixed;
+    top: 28px;
+    left: 36px;
+    pointer-events: auto;
+  }
+  .brand-title {
+    font-family: var(--serif);
+    font-size: clamp(22px, 2.5vw, 32px);
+    font-weight: 400;
+    letter-spacing: 0.24em;
+    color: var(--text-main);
+    text-shadow: 0 0 26px rgba(246, 211, 139, 0.28);
+    line-height: 1.1;
+  }
+  .brand-sub {
+    margin-top: 7px;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    color: var(--text-sub);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .brand-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    display: inline-block;
+  }
+
+  .top-actions {
+    position: fixed;
+    top: 28px;
+    right: 32px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: auto;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    color: var(--text-main);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .icon-btn:hover {
+    background: var(--glass-hover);
+    border-color: var(--border-active);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 14px var(--accent-glow);
+  }
+  .icon-btn.active {
+    border-color: var(--border-active);
+    color: var(--accent);
+    background: rgba(246, 211, 139, 0.14);
+    box-shadow: 0 0 18px var(--accent-glow);
+  }
+  .icon-btn svg {
+    width: 17px;
+    height: 17px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .hud-restore {
+    position: fixed;
+    top: 28px;
+    right: 32px;
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  .hud-restore.visible { opacity: 0.65; pointer-events: auto; }
+  .hud-restore.visible:hover { opacity: 1; }
+
+  .dock-wrap {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+    max-width: calc(100vw - 28px);
+  }
+
+  .dock {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .dock-group { display: flex; align-items: center; gap: 4px; }
+  .dock-divider { width: 1px; height: 20px; background: rgba(255, 255, 255, 0.12); margin: 0 6px; }
+
+  .pill-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: rgba(255, 250, 240, 0.75);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    letter-spacing: 0.05em;
+    padding: 7px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    white-space: nowrap;
+  }
+  .pill-btn:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.07); }
+  .pill-btn.active {
+    color: #0b0d14;
+    background: var(--accent);
+    font-weight: 500;
+    box-shadow: 0 0 18px var(--accent-glow);
+  }
+
+  .wish-btn {
+    border: 1px solid rgba(246, 211, 139, 0.40);
+    background: linear-gradient(135deg, rgba(246, 211, 139, 0.18), rgba(230, 57, 70, 0.14));
+    color: var(--text-main);
+    font-size: 12.5px;
+    letter-spacing: 0.08em;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    white-space: nowrap;
+  }
+  .wish-btn:hover {
+    background: linear-gradient(135deg, rgba(246, 211, 139, 0.32), rgba(230, 57, 70, 0.24));
+    border-color: var(--accent);
+    box-shadow: 0 0 22px var(--accent-glow);
+    transform: translateY(-1px);
+  }
+
+  .swatches { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+  .swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .swatch:hover { transform: scale(1.18); }
+  .swatch.active { border-color: #fff; transform: scale(1.2); box-shadow: 0 0 14px currentColor; }
+
+  .wish-popover {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px 7px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border-active);
+    background: rgba(8, 12, 22, 0.80);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 24px var(--accent-glow);
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+    pointer-events: none;
+    transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .wish-popover.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+  .wish-input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-main);
+    font-family: var(--sans);
+    font-size: 13px;
+    width: min(260px, 56vw);
+    letter-spacing: 0.04em;
+  }
+  .wish-input::placeholder { color: rgba(255, 248, 232, 0.38); }
+  .wish-send {
+    border: none;
+    background: var(--accent);
+    color: #0b0d14;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .wish-sky {
+    position: fixed;
+    top: 42px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.1s ease, transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 9;
+    max-width: 82vw;
+  }
+  .wish-sky.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .wish-sky-label {
+    font-size: 10px;
+    letter-spacing: 0.34em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .wish-sky-text {
+    font-family: var(--serif);
+    font-size: clamp(20px, 2.8vw, 32px);
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    color: #fffaf0;
+    text-shadow: 0 0 24px rgba(246, 211, 139, 0.72), 0 2px 14px rgba(0, 0, 0, 0.85);
+  }
+
+  .hint {
+    position: fixed;
+    bottom: 26px;
+    right: 32px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: rgba(255, 248, 232, 0.34);
+    transition: opacity 0.8s ease;
+    pointer-events: none;
+  }
+  .hint.dimmed { opacity: 0.16; }
+
+  .toast {
+    position: fixed;
+    top: 80px;
+    right: 32px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(10, 14, 24, 0.78);
+    backdrop-filter: blur(14px);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+    z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 860px) {
+    .brand { top: 18px; left: 20px; }
+    .top-actions { top: 18px; right: 18px; gap: 7px; }
+    .icon-btn { width: 36px; height: 36px; }
+    .hint { display: none; }
+    .dock { padding: 7px 10px; border-radius: 24px; gap: 6px; }
+    .dock-divider { display: none; }
+    .pill-btn { padding: 6px 10px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="gl-canvas"></canvas>
+
+  <div class="wish-sky" id="wishSky">
+    <div class="wish-sky-label">MERRY CHRISTMAS · STARLIGHT WISH</div>
+    <div class="wish-sky-text" id="wishSkyText"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <button class="icon-btn hud-restore" id="hudRestoreBtn" title="显示界面 (H)" aria-label="显示界面">
+    <svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+  </button>
+
+  <div class="hud" id="hud">
+    <header class="brand">
+      <h1 class="brand-title">NOËL LUMIÈRE</h1>
+      <div class="brand-sub"><span class="brand-dot" id="brandDot"></span><span>圣诞星辉 · 60,000 粒子光影雕塑</span></div>
+    </header>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="audioBtn" title="圣诞八音盒声景 (M)" aria-label="声景开关">
+        <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </button>
+      <button class="icon-btn" id="micBtn" title="麦克风音乐律动" aria-label="麦克风律动">
+        <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+      </button>
+      <button class="icon-btn" id="replayBtn" title="重播圣诞树诞生动画 (R)" aria-label="重播诞生动画">
+        <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      </button>
+      <button class="icon-btn" id="autoRotateBtn" title="自动旋转 (Space)" aria-label="自动旋转">
+        <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      </button>
+      <button class="icon-btn" id="snapBtn" title="保存高清壁纸 (S)" aria-label="保存壁纸">
+        <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+      <button class="icon-btn" id="hideHudBtn" title="纯净画廊模式 (H)" aria-label="隐藏界面">
+        <svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-6.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-3.17 4.49"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+      </button>
+    </div>
+
+    <div class="dock-wrap">
+      <form class="wish-popover" id="wishForm" autocomplete="off">
+        <input class="wish-input" id="wishInput" type="text" maxlength="28" placeholder="写下你的圣诞心愿，点亮五角星冠..." />
+        <button class="wish-send" type="submit">放飞星愿</button>
+      </form>
+
+      <div class="dock">
+        <div class="dock-group" id="morphGroup">
+          <button class="pill-btn active" data-state="0">圣诞树</button>
+          <button class="pill-btn" data-state="1">圣诞花环</button>
+          <button class="pill-btn" data-state="2">圣诞雪晶</button>
+          <button class="pill-btn" data-state="3">驯鹿雪橇</button>
+        </div>
+
+        <div class="dock-divider"></div>
+
+        <div class="swatches" id="paletteGroup" title="切换圣诞配色 (C)">
+          <button class="swatch active" data-palette="0" style="background: radial-gradient(circle at 35% 35%, #ffe6a8, #e63946 52%, #0e5936); color: #ffd166;" title="经典圣诞"></button>
+          <button class="swatch" data-palette="1" style="background: radial-gradient(circle at 35% 35%, #fff5dc, #f6d38b 55%, #1d5c45); color: #f6d38b;" title="香槟金殿"></button>
+          <button class="swatch" data-palette="2" style="background: radial-gradient(circle at 35% 35%, #eaffff, #74e8ff 55%, #2f69c8); color: #74e8ff;" title="极光冰雪"></button>
+          <button class="swatch" data-palette="3" style="background: radial-gradient(circle at 35% 35%, #fff4fa, #ffb5d8 55%, #9d7bff); color: #ffb5d8;" title="星河粉雪"></button>
+        </div>
+
+        <div class="dock-divider"></div>
+
+        <div class="dock-group">
+          <button class="pill-btn" id="forceBtn" title="切换鼠标粒子力场">力场 · 漩涡</button>
+          <button class="wish-btn" id="wishToggleBtn" title="圣诞许愿星流 (W)">
+            <span>✦</span><span>许愿</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hint" id="hintText">拖拽旋转 · 滚轮缩放 · 点击星爆 · R 重播诞生 · H 纯净模式</div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================================
+   * 1. CURATED CHRISTMAS LUXURY PALETTES
+   * ========================================================================== */
+  const PALETTES = [
+    {
+      name: '经典圣诞',
+      accent: '#ffd166',
+      accentGlow: 'rgba(255, 209, 102, 0.38)',
+      bgTop: [0.005, 0.009, 0.020],
+      bgBot: [0.015, 0.024, 0.044],
+      foliageA: [0.05, 0.44, 0.22],   // Deep lush spruce emerald
+      foliageB: [0.22, 0.72, 0.38],   // Sunlit fir needle tips
+      ribbon:   [1.00, 0.80, 0.34],   // 24k warm golden silk
+      ornamentA:[0.98, 0.16, 0.22],   // Velvet ruby red bauble
+      ornamentB:[1.00, 0.84, 0.42],   // Burnished gold bauble
+      star:     [1.00, 0.92, 0.64],   // Warm golden 5-point star
+      snow:     [0.88, 0.94, 1.00],   // Crisp crystalline snow
+      giftA:    [0.92, 0.18, 0.24],   // Ruby gift box
+      giftB:    [0.14, 0.62, 0.36],   // Emerald gift box
+    },
+    {
+      name: '香槟金殿',
+      accent: '#f6d38b',
+      accentGlow: 'rgba(246, 211, 139, 0.38)',
+      bgTop: [0.005, 0.009, 0.024],
+      bgBot: [0.016, 0.026, 0.052],
+      foliageA: [0.08, 0.38, 0.28],
+      foliageB: [0.92, 0.76, 0.42],
+      ribbon:   [1.00, 0.86, 0.52],
+      ornamentA:[0.98, 0.58, 0.42],
+      ornamentB:[1.00, 0.94, 0.78],
+      star:     [1.00, 0.95, 0.78],
+      snow:     [0.86, 0.91, 1.00],
+      giftA:    [0.96, 0.74, 0.44],
+      giftB:    [0.95, 0.56, 0.46],
+    },
+    {
+      name: '极光冰雪',
+      accent: '#74e8ff',
+      accentGlow: 'rgba(116, 232, 255, 0.36)',
+      bgTop: [0.004, 0.008, 0.024],
+      bgBot: [0.012, 0.032, 0.064],
+      foliageA: [0.08, 0.48, 0.68],
+      foliageB: [0.42, 0.92, 0.88],
+      ribbon:   [0.82, 0.96, 1.00],
+      ornamentA:[0.58, 0.48, 1.00],
+      ornamentB:[0.86, 0.98, 1.00],
+      star:     [0.92, 0.99, 1.00],
+      snow:     [0.82, 0.95, 1.00],
+      giftA:    [0.44, 0.78, 1.00],
+      giftB:    [0.64, 0.52, 1.00],
+    },
+    {
+      name: '星河粉雪',
+      accent: '#ffb5d8',
+      accentGlow: 'rgba(255, 181, 216, 0.38)',
+      bgTop: [0.012, 0.006, 0.024],
+      bgBot: [0.032, 0.015, 0.048],
+      foliageA: [0.62, 0.34, 0.72],
+      foliageB: [1.00, 0.72, 0.86],
+      ribbon:   [1.00, 0.88, 0.72],
+      ornamentA:[1.00, 0.46, 0.72],
+      ornamentB:[1.00, 0.92, 0.82],
+      star:     [1.00, 0.94, 0.96],
+      snow:     [0.98, 0.90, 0.98],
+      giftA:    [1.00, 0.54, 0.78],
+      giftB:    [0.78, 0.64, 1.00],
+    }
+  ];
+
+  /* ============================================================================
+   * 2. WEBGL2 INITIALIZATION
+   * ========================================================================== */
+  const canvas = document.getElementById('gl-canvas');
+  const gl = canvas.getContext('webgl2', {
+    antialias: false, alpha: false, depth: false, stencil: false,
+    powerPreference: 'high-performance', preserveDrawingBuffer: true
+  });
+
+  if (!gl) {
+    document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#fff;font-family:sans-serif;padding:24px;text-align:center;">您的浏览器暂不支持 WebGL2，请使用最新版 Chrome、Safari 或 Edge 打开。</div>';
+    return;
+  }
+
+  const extFloat = gl.getExtension('EXT_color_buffer_float');
+  const extHalfFloat = gl.getExtension('EXT_color_buffer_half_float');
+  const useFloatFBO = Boolean(extFloat || extHalfFloat);
+  const fboInternalFormat = useFloatFBO ? gl.RGBA16F : gl.RGBA8;
+  const fboType = useFloatFBO ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function createProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  /* ============================================================================
+   * 3. SHADERS (ULTRA-REFINED MICRO-STARDUST + 6-POINT SNOWFLAKE GLINTS + BLOOM)
+   * ========================================================================== */
+  const FULLSCREEN_VS = `#version 300 es
+  precision highp float;
+  out vec2 vUv;
+  void main() {
+    vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    vUv = pos;
+    gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);
+  }`;
+
+  const BG_FS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  out vec4 fragColor;
+  uniform vec3 uBgTop;
+  uniform vec3 uBgBot;
+  uniform vec3 uAccent;
+  uniform float uTime;
+  uniform float uAspect;
+  uniform float uAudioBass;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+
+  void main() {
+    vec2 uv = vUv;
+    vec3 col = mix(uBgBot, uBgTop, smoothstep(0.0, 0.92, uv.y));
+    vec2 c = (uv - vec2(0.5, 0.44)) * vec2(uAspect, 1.0);
+    float radial = exp(-dot(c, c) * 2.6);
+    float mist = noise(uv * 3.4 + vec2(uTime * 0.025, -uTime * 0.015));
+    col += uAccent * radial * (0.022 + 0.012 * mist + uAudioBass * 0.014);
+    float floorGlow = exp(-pow((uv.y - 0.13) * 5.8, 2.0)) * exp(-pow((uv.x - 0.5) * 2.2, 2.0));
+    col += uAccent * floorGlow * 0.028;
+    fragColor = vec4(col, 1.0);
+  }`;
+
+  const PARTICLE_VS = `#version 300 es
+  precision highp float;
+
+  layout(location = 0) in vec3 aPos0; // 0: Christmas Tree + Gifts + Orbiting Sleigh
+  layout(location = 1) in vec3 aPos1; // 1: Christmas Wreath + Bow + Bells
+  layout(location = 2) in vec3 aPos2; // 2: Crystal Snowflake Mandala
+  layout(location = 3) in vec3 aPos3; // 3: Grand Santa Reindeer Sleigh
+  layout(location = 4) in vec4 aMeta; // x: role, y: param t, z: seed, w: baseSize
+  layout(location = 5) in vec3 aVar;  // x: colorMix, y: subType, z: phase
+
+  // Roles:
+  // 0: Emerald Pine Needles
+  // 1: Golden Silk Ribbon & Fairy Lights
+  // 2: 3D Jewel Baubles (Ruby / Gold)
+  // 3: 5-Pointed Golden Crown Star
+  // 4: 3D Christmas Gift Boxes + Bows
+  // 5: Orbiting Santa's Reindeer Sleigh & Stardust Trail
+  // 6: Tree Trunk & Frozen Snow Floor Rings
+  // 7: Drifting 6-Pointed Crystalline Snowflakes
+
+  uniform mat4 uProj;
+  uniform mat4 uView;
+  uniform float uTime;
+  uniform float uPixelRatio;
+  uniform int uStateFrom;
+  uniform int uStateTo;
+  uniform float uMorph;
+
+  uniform vec3 uColFoliageA;
+  uniform vec3 uColFoliageB;
+  uniform vec3 uColRibbon;
+  uniform vec3 uColOrnamentA;
+  uniform vec3 uColOrnamentB;
+  uniform vec3 uColStar;
+  uniform vec3 uColSnow;
+  uniform vec3 uColGiftA;
+  uniform vec3 uColGiftB;
+
+  uniform vec3 uRayOrigin;
+  uniform vec3 uRayDir;
+  uniform float uPointerActive;
+  uniform int uForceMode;
+
+  uniform vec3 uWaveOrigin;
+  uniform float uWaveRadius;
+  uniform float uWaveStrength;
+
+  uniform vec3 uCometPos;
+  uniform float uCometActive;
+  uniform float uCrownBurst;
+  uniform float uIntroTime;
+
+  uniform float uAudioBass;
+  uniform float uAudioMid;
+  uniform float uAudioHigh;
+
+  out vec3 vColor;
+  out float vAlpha;
+  out float vRole;
+  out float vSparkle;
+  out float vRot;
+
+  vec3 getStatePos(int idx) {
+    if (idx == 0) return aPos0;
+    if (idx == 1) return aPos1;
+    if (idx == 2) return aPos2;
+    return aPos3;
+  }
+
+  mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+
+  void main() {
+    float role = aMeta.x;
+    float tParam = aMeta.y;
+    float seed = aMeta.z;
+    float baseSize = aMeta.w;
+
+    vec3 pFrom = getStatePos(uStateFrom);
+    vec3 pTo = getStatePos(uStateTo);
+
+    float delay = seed * 0.26 + tParam * 0.10;
+    float m = clamp((uMorph - delay * 0.62) / 0.74, 0.0, 1.0);
+    float ease = m * m * m * (m * (m * 6.0 - 15.0) + 10.0);
+
+    vec3 pos = mix(pFrom, pTo, ease);
+
+    // Choreographed helical swirl during morph
+    float arc = sin(ease * 3.14159265);
+    if (arc > 0.001 && role < 6.5) {
+      float sw = arc * (1.7 + seed * 1.3) * (mod(seed * 19.0, 2.0) > 1.0 ? 1.0 : -1.0);
+      pos.xz = rot2(sw) * pos.xz;
+      pos.y += arc * (seed - 0.5) * 1.3;
+    }
+
+    float phase = aVar.z * 6.2831853;
+    float isTreeState = mix(uStateFrom == 0 ? 1.0 : 0.0, uStateTo == 0 ? 1.0 : 0.0, ease);
+
+    // Alive Christmas motion per role (strictly unified in non-tree morphs so no split rotation occurs!)
+    if (role > 6.5) {
+      // Falling 6-pointed crystalline snowflakes
+      float fallSpeed = 0.28 + seed * 0.28;
+      pos.y = mod(pos.y - uTime * fallSpeed + 6.5, 13.0) - 6.5;
+      pos.x += sin(uTime * 0.42 + phase + pos.y * 0.26) * 0.42;
+      pos.z += cos(uTime * 0.34 + phase + pos.y * 0.22) * 0.42;
+    } else if (isTreeState > 0.5) {
+      if (role < 0.5) {
+        pos.x += sin(uTime * 0.8 + pos.y * 0.7 + phase) * 0.022 * (0.3 + tParam);
+        pos.z += cos(uTime * 0.68 + pos.y * 0.6 + phase) * 0.020 * (0.3 + tParam);
+        pos.xz *= 1.0 + uAudioBass * 0.038 * (1.0 - tParam * 0.4);
+      } else if (role < 1.5) {
+        pos.y += sin(uTime * 1.7 - tParam * 16.0 + phase) * 0.032;
+        pos.xz *= 1.0 + uAudioMid * 0.045;
+      } else if (role < 2.5) {
+        pos.y += sin(uTime * 1.25 + phase) * 0.022;
+      } else if (role < 3.5) {
+        vec3 sc = vec3(0.0, 3.72, 0.0);
+        vec3 loc = pos - sc;
+        loc.xz = rot2(-uTime * 0.52) * loc.xz;
+        loc *= 1.0 + uCrownBurst * 0.55 + uAudioHigh * 0.12;
+        pos = sc + loc;
+      } else if (role > 4.5 && role < 5.5) {
+        // Two reindeer + one sleigh orbiting together at one unified angular speed!
+        pos.xz = rot2(uTime * 0.36) * pos.xz;
+        pos.y += sin(uTime * 1.8) * 0.12;
+      }
+    } else {
+      // Unified cohesive floating motion for Wreath / Snowflake / Reindeer Sleigh morphs
+      pos.y += sin(uTime * 1.5) * 0.10;
+      pos.xz *= 1.0 + uAudioBass * 0.03;
+    }
+
+    // 4-Stage Christmas Tree Emergence Animation (Star -> Rising Spiral Lines -> Full Particle Bloom)
+    float introAlpha = 1.0;
+    float introSpark = 0.0;
+    if (isTreeState > 0.5 && uIntroTime < 8.5) {
+      if (role > 2.5 && role < 3.5) {
+        // Stage 1 & 2: Star appears at base (0..1.2s) and rises smoothly to crown apex (1.2..4.25s)
+        float appear = smoothstep(0.05, 1.15, uIntroTime);
+        float riseRaw = clamp((uIntroTime - 1.15) / 3.10, 0.0, 1.0);
+        float riseEase = riseRaw * riseRaw * riseRaw * (riseRaw * (riseRaw * 6.0 - 15.0) + 10.0);
+        vec3 loc = pos - vec3(0.0, 3.72, 0.0);
+        loc *= (0.18 + 0.82 * appear);
+        loc.xz = rot2((1.0 - riseEase) * 6.28318) * loc.xz;
+        float starY = mix(-2.82, 3.72, riseEase);
+        pos = vec3(0.0, starY, 0.0) + loc;
+        introAlpha = appear;
+        introSpark = (1.0 - riseEase) * 0.45 + exp(-pow((uIntroTime - 4.25) * 3.5, 2.0)) * 1.4;
+      } else if (role > 0.5 && role < 1.5) {
+        // Stage 2: Double-helix golden ribbon lines grow ring-by-ring upward in sync with the star!
+        float growRaw = clamp((uIntroTime - 1.15) / 3.10, 0.0, 1.0);
+        float growEase = growRaw * growRaw * (3.0 - 2.0 * growRaw);
+        float rVis = 1.0 - smoothstep(growEase - 0.025, growEase + 0.005, tParam);
+        float tip = exp(-pow((tParam - growEase) * 26.0, 2.0)) * step(0.008, growEase) * (1.0 - step(0.992, growEase));
+        introAlpha = rVis;
+        introSpark = tip * 1.85;
+      } else if (role < 6.5) {
+        // Stage 4: Thousands of tree, bauble, gift & sleigh particles bloom and swirl into place!
+        float startT = 4.10 + tParam * 1.10 + seed * 0.72;
+        if (role > 4.5 && role < 5.5) startT += 0.65;
+        float pBirth = clamp((uIntroTime - startT) / 1.35, 0.0, 1.0);
+        float bEase = pBirth * pBirth * pBirth * (pBirth * (pBirth * 6.0 - 15.0) + 10.0);
+        float inv = 1.0 - bEase;
+        if (inv > 0.001) {
+          pos.xz = rot2(inv * (1.4 + seed * 1.2)) * (pos.xz * (1.0 + inv * 0.55));
+          pos.y -= inv * 0.80;
+        }
+        introAlpha = bEase;
+        introSpark = sin(bEase * 3.14159) * 0.75;
+      }
+    }
+
+    // 3D Pointer Force Field
+    float energy = 0.0;
+    if (uPointerActive > 0.001) {
+      vec3 toP = pos - uRayOrigin;
+      float proj = max(dot(toP, uRayDir), 0.0);
+      vec3 closest = uRayOrigin + uRayDir * proj;
+      vec3 diff = pos - closest;
+      float dist = length(diff);
+      if (dist < 1.95) {
+        float f = pow(1.0 - dist / 1.95, 2.0) * uPointerActive;
+        vec3 dir = normalize(diff + vec3(0.0001));
+        vec3 tang = normalize(cross(uRayDir, dir) + vec3(0.0001));
+        if (uForceMode == 0) pos += tang * f * 0.92 + dir * f * 0.28;
+        else if (uForceMode == 1) pos += dir * f * 1.18;
+        else pos += (-dir * 0.68 + tang * 0.36) * f;
+        energy += f * 1.15;
+      }
+    }
+
+    // Click Shockwave
+    if (uWaveStrength > 0.001) {
+      float wd = length(pos - uWaveOrigin);
+      float band = exp(-pow((wd - uWaveRadius) * 1.5, 2.0)) * uWaveStrength;
+      pos += normalize(pos - uWaveOrigin + vec3(0.0001, 0.2, 0.0)) * band * 0.48;
+      energy += band * 1.4;
+    }
+
+    // Wish Comet
+    if (uCometActive > 0.001) {
+      float cd = length(pos - uCometPos);
+      float cf = exp(-cd * cd * 1.25) * uCometActive;
+      pos += normalize(pos - uCometPos + vec3(0.0, 0.1, 0.0)) * cf * 0.28;
+      energy += cf * 2.1;
+    }
+
+    if (uCrownBurst > 0.001 && role < 6.5) {
+      float dc = length(pos - vec3(0.0, 3.72, 0.0));
+      energy += exp(-dc * 0.48) * uCrownBurst * 1.45;
+    }
+
+    // Precision Jewel-Toned Coloring (Rich saturation, zero flat white blowout)
+    float twinkle = 0.5 + 0.5 * sin(uTime * (2.4 + seed * 4.0) + phase);
+    float audioPulse = 1.0 + uAudioHigh * 0.30 * twinkle;
+    vec3 col = vec3(1.0);
+    float alpha = 0.12;
+
+    if (role < 0.5) {
+      // Rich deep emerald spruce needles -> sunlit frost-gold outer tips
+      col = mix(uColFoliageA, uColFoliageB, smoothstep(0.15, 0.85, aVar.x));
+      if (aVar.x > 0.86) col = mix(col, uColRibbon, (aVar.x - 0.86) * 4.5);
+      float pulse = exp(-pow(fract(tParam - uTime * 0.12) * 5.5 - 2.75, 2.0)) * 0.35;
+      col *= (0.65 + 0.45 * aVar.y + pulse) * (0.82 + 0.32 * twinkle);
+      alpha = 0.095 + 0.055 * aVar.x;
+    } else if (role < 1.5) {
+      // Crisp Double-Helix Golden Silk Ribbon
+      float wave = 0.5 + 0.5 * sin(tParam * 26.0 - uTime * 3.6);
+      col = mix(uColRibbon, uColStar, wave * 0.45);
+      col *= (1.15 + 0.65 * wave) * audioPulse;
+      alpha = 0.22;
+    } else if (role < 2.5) {
+      // 3D Clustered Jewel Baubles (Ruby Red / Burnished Gold)
+      col = mix(uColOrnamentA, uColOrnamentB, step(0.50, aVar.y));
+      col *= (1.25 + 0.65 * twinkle) * audioPulse;
+      alpha = 0.38;
+    } else if (role < 3.5) {
+      // Faceted 5-Pointed Golden Crown Star
+      col = mix(uColRibbon, uColStar, 0.45 + 0.55 * aVar.y);
+      col *= (1.28 + 0.55 * twinkle + uCrownBurst * 1.6);
+      alpha = 0.19 + 0.12 * aVar.y;
+    } else if (role < 4.5) {
+      // 3D Christmas Gift Boxes + Golden Cross-Ribbons & Bows
+      if (aVar.y > 0.65) {
+        col = uColRibbon * (1.25 + 0.35 * twinkle);
+        alpha = 0.32;
+      } else {
+        col = mix(uColGiftA, uColGiftB, step(0.5, aVar.x)) * (0.95 + 0.35 * twinkle);
+        alpha = 0.18;
+      }
+    } else if (role < 5.5) {
+      // Orbiting Santa's Reindeer Sleigh & Golden Stardust Trail
+      col = mix(uColRibbon, uColStar, aVar.x * 0.65);
+      if (aVar.y > 0.7) col = mix(col, uColOrnamentA, 0.72); // Santa's ruby sleigh accent
+      col *= (1.15 + 0.55 * twinkle);
+      alpha = aVar.y < 0.2 ? (0.14 * aVar.x) : 0.28;
+    } else if (role < 6.5) {
+      // Tree Trunk (warm bronze) & Snowy Floor Ripples
+      if (aVar.y > 0.5) {
+        col = vec3(0.45, 0.28, 0.14) * (0.85 + 0.25 * twinkle);
+        alpha = 0.20;
+      } else {
+        col = mix(uColFoliageB, uColRibbon, aVar.x * 0.7) * (0.52 + 0.30 * twinkle);
+        alpha = 0.085;
+      }
+    } else {
+      // Drifting 6-Pointed Crystalline Snowflakes
+      col = mix(uColSnow, uColStar, aVar.x * 0.3) * (0.85 + 0.35 * twinkle);
+      alpha = 0.34 + 0.20 * twinkle;
+    }
+
+    energy += introSpark;
+    col = mix(col, uColStar * 1.9, clamp(energy * 0.48, 0.0, 0.85));
+    col += uColRibbon * energy * 0.55;
+    alpha = min(0.95, alpha + energy * 0.24);
+
+    vec4 mvPos = uView * vec4(pos, 1.0);
+    float distCam = max(-mvPos.z, 0.5);
+    gl_Position = uProj * mvPos;
+
+    float size = baseSize * (12.6 / distCam) * uPixelRatio;
+    if (role > 6.5) {
+      size *= (1.15 + 0.25 * twinkle);
+    } else if (role > 1.5 && role < 3.5) {
+      size *= (1.05 + 0.18 * twinkle + energy * 0.30);
+    } else {
+      size *= (1.0 + energy * 0.35);
+    }
+
+    gl_PointSize = clamp(size, 1.15 * uPixelRatio, 44.0 * uPixelRatio);
+
+    vColor = col;
+    vAlpha = alpha * introAlpha * smoothstep(0.6, 2.2, distCam);
+    vRole = role;
+    vSparkle = twinkle + energy;
+    vRot = phase + uTime * (0.35 + seed * 0.5);
+  }`;
+
+  const PARTICLE_FS = `#version 300 es
+  precision highp float;
+
+  in vec3 vColor;
+  in float vAlpha;
+  in float vRole;
+  in float vSparkle;
+  in float vRot;
+
+  out vec4 fragColor;
+
+  void main() {
+    vec2 uv = gl_PointCoord * 2.0 - 1.0;
+    float r2 = dot(uv, uv);
+    if (r2 > 1.0) discard;
+    float r = sqrt(r2);
+
+    float intensity = 0.0;
+
+    if (vRole > 6.5) {
+      // Actual 6-Pointed Crystalline Snowflake Sprite!
+      float c = cos(vRot), s = sin(vRot);
+      vec2 p = mat2(c, -s, s, c) * uv;
+      float ang = atan(p.y, p.x);
+      float hex = abs(cos(ang * 3.0));
+      float arm = pow(hex, 12.0) * smoothstep(0.96, 0.10, r);
+      float branch = pow(abs(cos((ang + 0.5236) * 3.0)), 18.0) * smoothstep(0.62, 0.15, r) * 0.55;
+      float center = exp(-r2 * 14.0);
+      intensity = center * 1.1 + (arm + branch) * 0.85;
+    } else if (vRole > 1.5 && vRole < 3.5) {
+      // Jewel Baubles & Crown Star: crisp specular core + delicate 4-point diamond flare
+      float core = exp(-r2 * 12.5);
+      float halo = exp(-r2 * 3.4) * 0.38;
+      float cH = exp(-abs(uv.y) * 18.0) * exp(-abs(uv.x) * 3.2);
+      float cV = exp(-abs(uv.x) * 18.0) * exp(-abs(uv.y) * 3.2);
+      intensity = core * 1.35 + halo + (cH + cV) * (0.32 + 0.22 * clamp(vSparkle, 0.0, 1.4));
+    } else {
+      // Ultra-fine crisp micro-stardust for pine needles, ribbons, gifts & sleigh
+      float core = exp(-r2 * 11.0);
+      float halo = exp(-r2 * 3.2) * 0.24;
+      intensity = core + halo;
+    }
+
+    float edgeFade = smoothstep(1.0, 0.72, r);
+    vec3 finalCol = vColor * intensity * edgeFade;
+    float alpha = clamp(intensity * edgeFade * vAlpha, 0.0, 1.0);
+    fragColor = vec4(finalCol * vAlpha, alpha);
+  }`;
+
+  const BRIGHT_FS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  out vec4 fragColor;
+  uniform sampler2D uScene;
+  void main() {
+    vec3 c = texture(uScene, vUv).rgb;
+    float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float thr = 0.78, knee = 0.32;
+    float soft = clamp(lum - thr + knee, 0.0, 2.0 * knee);
+    soft = (soft * soft) / (4.0 * knee + 0.0001);
+    float contrib = max(soft, lum - thr) / max(lum, 0.0001);
+    fragColor = vec4(c * max(contrib, 0.0), 1.0);
+  }`;
+
+  const BLUR_FS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  out vec4 fragColor;
+  uniform sampler2D uTex;
+  uniform vec2 uDir;
+  void main() {
+    vec3 res = texture(uTex, vUv).rgb * 0.227027;
+    res += texture(uTex, vUv + uDir * 1.384615).rgb * 0.316216;
+    res += texture(uTex, vUv - uDir * 1.384615).rgb * 0.316216;
+    res += texture(uTex, vUv + uDir * 3.230769).rgb * 0.070270;
+    res += texture(uTex, vUv - uDir * 3.230769).rgb * 0.070270;
+    fragColor = vec4(res, 1.0);
+  }`;
+
+  const COMPOSITE_FS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  out vec4 fragColor;
+  uniform sampler2D uScene;
+  uniform sampler2D uBloomTight;
+  uniform sampler2D uBloomWide;
+  uniform float uTime;
+
+  vec3 acesFilm(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  }
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+  void main() {
+    vec3 scene = texture(uScene, vUv).rgb;
+    vec3 b1 = texture(uBloomTight, vUv).rgb;
+    vec3 b2 = texture(uBloomWide, vUv).rgb;
+    vec3 col = scene + b1 * 0.38 + b2 * 0.24;
+    vec2 vigUv = vUv * 2.0 - 1.0;
+    col *= clamp(1.0 - dot(vigUv, vigUv) * 0.18, 0.58, 1.0);
+    col = pow(acesFilm(col * 1.06), vec3(1.0 / 2.2));
+    col += (hash12(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) / 255.0;
+    fragColor = vec4(col, 1.0);
+  }`;
+
+  const progBg = createProgram(FULLSCREEN_VS, BG_FS);
+  const progParticles = createProgram(PARTICLE_VS, PARTICLE_FS);
+  const progBright = createProgram(FULLSCREEN_VS, BRIGHT_FS);
+  const progBlur = createProgram(FULLSCREEN_VS, BLUR_FS);
+  const progComposite = createProgram(FULLSCREEN_VS, COMPOSITE_FS);
+
+  /* ============================================================================
+   * 4. GENERATE 60,000 ULTRA-REFINED CHRISTMAS PARTICLES & 4 CHRISTMAS SCULPTURES
+   * ========================================================================== */
+  const COUNT_FOLIAGE  = 28000;
+  const COUNT_RIBBON   = 7400;
+  const COUNT_ORNAMENT = 4200; // 48 sculpted 3D spherical jewel baubles + fairy glints
+  const COUNT_STAR     = 2800; // Crisp 3D 5-pointed golden Christmas star
+  const COUNT_GIFTS    = 6600; // 7 sculpted 3D Christmas gift boxes with bows
+  const COUNT_SLEIGH   = 4800; // Orbiting Santa's sleigh + 2 reindeer + stardust trail
+  const COUNT_FLOOR    = 4400; // Warm bronze trunk + snowy floor rings
+  const COUNT_SNOW     = 1800; // 6-pointed crystalline snowflakes
+  const TOTAL_PARTICLES = COUNT_FOLIAGE + COUNT_RIBBON + COUNT_ORNAMENT + COUNT_STAR + COUNT_GIFTS + COUNT_SLEIGH + COUNT_FLOOR + COUNT_SNOW;
+
+  const posTree      = new Float32Array(TOTAL_PARTICLES * 3);
+  const posWreath    = new Float32Array(TOTAL_PARTICLES * 3);
+  const posSnowflake = new Float32Array(TOTAL_PARTICLES * 3);
+  const posSleighBig = new Float32Array(TOTAL_PARTICLES * 3);
+  const metaData     = new Float32Array(TOTAL_PARTICLES * 4);
+  const varData      = new Float32Array(TOTAL_PARTICLES * 3);
+
+  let rngState = 20261225;
+  function rand() {
+    rngState = (rngState * 1664525 + 1013904223) >>> 0;
+    return rngState / 4294967296;
+  }
+  function setVec3(arr, i, x, y, z) {
+    const idx = i * 3;
+    arr[idx] = x; arr[idx + 1] = y; arr[idx + 2] = z;
+  }
+
+  // Helper: Sample a 3D tapered tube segment for lifelike anatomical sculpting
+  function sampleTube(x0, y0, z0, r0, x1, y1, z1, r1) {
+    const t = rand();
+    const cx = x0 + (x1 - x0) * t, cy = y0 + (y1 - y0) * t, cz = z0 + (z1 - z0) * t;
+    const r = r0 + (r1 - r0) * t;
+    let dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+    const dl = Math.hypot(dx, dy, dz) + 1e-6;
+    dx /= dl; dy /= dl; dz /= dl;
+    const ux = Math.abs(dy) < 0.9 ? 0 : 1, uy = Math.abs(dy) < 0.9 ? 1 : 0, uz = 0;
+    let bx = dy * uz - dz * uy, by = dz * ux - dx * uz, bz = dx * uy - dy * ux;
+    const bl = Math.hypot(bx, by, bz) + 1e-6;
+    bx /= bl; by /= bl; bz /= bl;
+    const nx = by * dz - bz * dy, ny = bz * dx - bx * dz, nz = bx * dy - by * dx;
+    const ang = rand() * Math.PI * 2, shell = 0.78 + 0.22 * Math.sqrt(rand());
+    const ca = Math.cos(ang) * r * shell, sa = Math.sin(ang) * r * shell;
+    return [cx + bx * ca + nx * sa, cy + by * ca + ny * sa, cz + bz * ca + nz * sa];
+  }
+
+  function sampleCubicTube(p0x, p0y, p0z, r0, p1x, p1y, p1z, p2x, p2y, p2z, p3x, p3y, p3z, r3) {
+    const t = rand(), u = 1 - t;
+    const b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
+    const cx = b0 * p0x + b1 * p1x + b2 * p2x + b3 * p3x;
+    const cy = b0 * p0y + b1 * p1y + b2 * p2y + b3 * p3y;
+    const cz = b0 * p0z + b1 * p1z + b2 * p2z + b3 * p3z;
+    const r = r0 + (r3 - r0) * t;
+    const a = rand() * Math.PI * 2, ph = Math.acos(2 * rand() - 1), rr = r * (0.76 + 0.24 * rand());
+    return [cx + rr * Math.sin(ph) * Math.cos(a), cy + rr * Math.cos(ph), cz + rr * Math.sin(ph) * Math.sin(a)];
+  }
+
+  // Anatomical 3D Leaping Reindeer (sculpted torso, arched neck, snout, ears, Rudolph nose, sweeping antlers, bent legs)
+  function sampleAnatomicalReindeer() {
+    const p = rand();
+    let pt, sub = 0.52;
+    if (p < 0.34) {
+      const s = rand();
+      if (s < 0.38)      pt = sampleTube( 0.18, 0.04, 0, 0.24,  0.56, 0.14, 0, 0.25);
+      else if (s < 0.72) pt = sampleTube(-0.24, 0.05, 0, 0.21,  0.20, 0.04, 0, 0.24);
+      else               pt = sampleTube(-0.68, 0.10, 0, 0.22, -0.22, 0.06, 0, 0.22);
+      pt[2] *= 0.72;
+    } else if (p < 0.49) {
+      pt = sampleCubicTube(0.46, 0.18, 0, 0.20,  0.68, 0.36, 0,  0.76, 0.68, 0,  0.82, 0.94, 0, 0.11);
+      pt[2] *= 0.75;
+      if (rand() < 0.16) {
+        const a = rand() * Math.PI * 2;
+        pt = [0.58 + Math.cos(a) * 0.15, 0.34 - Math.cos(a) * 0.08, Math.sin(a) * 0.14];
+        sub = 0.88;
+      }
+    } else if (p < 0.62) {
+      const h = rand();
+      if (h < 0.34) {
+        pt = sampleTube(0.76, 0.96, 0, 0.12, 0.92, 0.94, 0, 0.12); pt[2] *= 0.78;
+      } else if (h < 0.76) {
+        pt = sampleTube(0.90, 0.95, 0, 0.11, 1.24, 0.80, 0, 0.055); pt[2] *= 0.75;
+      } else if (h < 0.92) {
+        const side = rand() > 0.5 ? 1 : -1;
+        pt = sampleTube(0.76, 1.02, side * 0.08, 0.045, 0.60, 1.22, side * 0.19, 0.012);
+      } else {
+        const a = rand() * Math.PI * 2, ph = Math.acos(2 * rand() - 1), r = 0.052 * Math.sqrt(rand());
+        pt = [1.26 + r * Math.sin(ph) * Math.cos(a), 0.80 + r * Math.cos(ph), r * Math.sin(ph) * Math.sin(a)];
+        sub = 0.92;
+      }
+    } else if (p < 0.78) {
+      const side = rand() > 0.5 ? 1 : -1, ap = rand();
+      if (ap < 0.45)      pt = sampleCubicTube(0.84, 1.05, side * 0.06, 0.026, 0.74, 1.32, side * 0.16, 0.52, 1.56, side * 0.28, 0.76, 1.84, side * 0.30, 0.012);
+      else if (ap < 0.62) pt = sampleCubicTube(0.79, 1.18, side * 0.10, 0.020, 0.92, 1.28, side * 0.12, 1.04, 1.36, side * 0.13, 1.12, 1.48, side * 0.12, 0.008);
+      else if (ap < 0.78) pt = sampleTube(0.64, 1.44, side * 0.22, 0.018, 0.86, 1.72, side * 0.24, 0.008);
+      else if (ap < 0.90) pt = sampleTube(0.62, 1.62, side * 0.27, 0.016, 0.50, 1.88, side * 0.34, 0.007);
+      else                pt = sampleTube(0.70, 1.74, side * 0.29, 0.015, 0.90, 1.94, side * 0.28, 0.007);
+      sub = 0.62;
+    } else if (p < 0.97) {
+      const leg = Math.floor(rand() * 4), seg = rand();
+      if (leg === 0) {
+        if (seg < 0.42)      pt = sampleTube( 0.46,  0.00,  0.13, 0.095,  0.76, -0.22,  0.14, 0.052);
+        else if (seg < 0.82) pt = sampleTube( 0.76, -0.22,  0.14, 0.048,  0.54, -0.58,  0.13, 0.032);
+        else                 pt = sampleTube( 0.54, -0.58,  0.13, 0.034,  0.60, -0.70,  0.13, 0.038);
+      } else if (leg === 1) {
+        if (seg < 0.42)      pt = sampleTube( 0.42, -0.02, -0.13, 0.095,  0.84, -0.16, -0.14, 0.052);
+        else if (seg < 0.82) pt = sampleTube( 0.84, -0.16, -0.14, 0.048,  1.16, -0.44, -0.13, 0.032);
+        else                 pt = sampleTube( 1.16, -0.44, -0.13, 0.034,  1.24, -0.52, -0.13, 0.038);
+      } else if (leg === 2) {
+        if (seg < 0.40)      pt = sampleTube(-0.56,  0.04,  0.14, 0.115, -0.78, -0.28,  0.14, 0.056);
+        else if (seg < 0.82) pt = sampleTube(-0.78, -0.28,  0.14, 0.050, -1.16, -0.56,  0.13, 0.032);
+        else                 pt = sampleTube(-1.16, -0.56,  0.13, 0.034, -1.28, -0.64,  0.13, 0.038);
+      } else {
+        if (seg < 0.40)      pt = sampleTube(-0.54,  0.02, -0.14, 0.115, -0.68, -0.32, -0.14, 0.056);
+        else if (seg < 0.82) pt = sampleTube(-0.68, -0.32, -0.14, 0.050, -0.98, -0.68, -0.13, 0.032);
+        else                 pt = sampleTube(-0.98, -0.68, -0.13, 0.034, -1.08, -0.78, -0.13, 0.038);
+      }
+    } else {
+      pt = sampleTube(-0.74, 0.16, 0, 0.065, -0.94, 0.30, 0, 0.025);
+      sub = 0.65;
+    }
+    return [pt[0], pt[1], pt[2], sub];
+  }
+
+  // Helper: Sample EXACTLY TWO anatomical leaping reindeer pulling ONE sculpted Santa's sleigh
+  function sampleSleighAndReindeer(u, scale) {
+    let x = 0, y = 0, z = 0, sub = 0.52;
+    if (u < 0.62) {
+      // Two distinct sculpted leaping reindeer side-by-side / staggered in front of the sleigh
+      const isLead = (u < 0.31);
+      const d = sampleAnatomicalReindeer();
+      const s = 0.92;
+      if (isLead) {
+        // Reindeer 1 (Front-left lead Rudolph)
+        x =  1.95 + d[0] * s;
+        y =  0.34 + d[1] * s;
+        z =  0.54 + d[2] * s;
+      } else {
+        // Reindeer 2 (Companion leaping beside & slightly behind)
+        x =  1.08 + d[0] * s;
+        y =  0.14 + d[1] * s;
+        z = -0.54 + d[2] * s;
+      }
+      sub = d[3];
+    } else if (u < 0.88) {
+      // One classic sculpted Santa's sleigh with curled golden runners & gift sack
+      const p = rand();
+      if (p < 0.34) {
+        const side = rand() > 0.5 ? 0.54 : -0.54;
+        const s = rand();
+        if (s < 0.75) {
+          const t = s / 0.75;
+          x = -2.55 + t * 2.05;
+          y = -0.62;
+          z = side + (rand() - 0.5) * 0.04;
+        } else {
+          const a = ((s - 0.75) / 0.25) * Math.PI * 1.35;
+          x = -0.50 + Math.sin(a) * 0.34;
+          y = -0.28 - Math.cos(a) * 0.34;
+          z = side + (rand() - 0.5) * 0.04;
+        }
+        sub = 0.55;
+      } else if (p < 0.82) {
+        const s = rand();
+        const side = (rand() - 0.5) * 0.98;
+        x = -2.45 + s * 1.75;
+        const backH = Math.pow(1.0 - s, 2.0) * 0.88;
+        const frontH = Math.pow(s, 2.5) * 0.42;
+        const hMax = 0.42 + backH + frontH;
+        const isTrim = rand() < 0.22;
+        y = isTrim ? (-0.28 + hMax) : (-0.28 + rand() * hMax);
+        z = (Math.abs(side) > 0.42 || s < 0.08 || s > 0.92 || isTrim) ? side : ((rand() > 0.5 ? 0.48 : -0.48) + (rand() - 0.5) * 0.05);
+        sub = isTrim ? 0.55 : 0.88;
+      } else {
+        const a = rand() * Math.PI * 2, ph = Math.acos(2 * rand() - 1), r = 0.38 * Math.pow(rand(), 0.5);
+        x = -1.85 + r * Math.sin(ph) * Math.cos(a);
+        y =  0.22 + r * Math.cos(ph) * 1.15;
+        z =         r * Math.sin(ph) * Math.sin(a) * 0.95;
+        sub = 0.62;
+      }
+    } else {
+      // Twin golden reins linking the sleigh to BOTH reindeer + delicate stardust wake
+      const t = rand();
+      if (rand() < 0.48) {
+        const toLead = rand() > 0.5;
+        const tx = toLead ? 2.48 : 1.62;
+        const ty = toLead ? 0.62 : 0.42;
+        const tz = toLead ? 0.54 : -0.54;
+        x = -0.72 + t * (tx + 0.72);
+        y =  0.24 + t * (ty - 0.24) + Math.sin(t * Math.PI) * 0.12 + (rand() - 0.5) * 0.025;
+        z = (toLead ? 0.26 : -0.26) + t * (tz - (toLead ? 0.26 : -0.26)) + (rand() - 0.5) * 0.025;
+        sub = 0.55;
+      } else {
+        x = -2.55 - t * 2.5;
+        y = -0.25 + Math.sin(t * 6.5) * 0.25 + (rand() - 0.5) * 0.32;
+        z = (rand() - 0.5) * (0.35 + t * 0.70);
+        sub = 0.12;
+      }
+    }
+    return [x * scale, y * scale, z * scale, sub];
+  }
+
+  // Fill 3 alternative 100%-Christmas Morph Sculptures
+  function fillChristmasMorphs(i, role) {
+    if (role === 7) {
+      const x = (rand() - 0.5) * 20.0;
+      const y = (rand() - 0.5) * 13.0;
+      const z = (rand() - 0.5) * 18.0;
+      setVec3(posWreath, i, x, y, z);
+      setVec3(posSnowflake, i, x, y, z);
+      setVec3(posSleighBig, i, x, y, z);
+      return;
+    }
+
+    // Morph 1: Grand 3D Christmas Wreath with Ribbon Bow & Twin Jingle Bells (圣诞花环)
+    {
+      const pick = rand();
+      if (pick < 0.74) {
+        // Lush torus pine wreath
+        const maj = rand() * Math.PI * 2.0;
+        const min = rand() * Math.PI * 2.0;
+        const R = 2.65;
+        const r = (0.36 + 0.44 * Math.pow(rand(), 0.6)) * (0.88 + 0.18 * Math.cos(maj * 18.0));
+        const wx = (R + r * Math.cos(min)) * Math.cos(maj);
+        const wy = (R + r * Math.cos(min)) * Math.sin(maj) + 0.25;
+        const wz = r * Math.sin(min) * 0.85;
+        setVec3(posWreath, i, wx, wy, wz);
+      } else if (pick < 0.90) {
+        // Sculpted Christmas Ribbon Bow at top of wreath (0, 2.95, 0.35)
+        const part = rand();
+        let bx = 0, by = 0, bz = 0.38;
+        if (part < 0.65) {
+          // Two bow loops (lemniscate curve)
+          const t = rand() * Math.PI * 2.0;
+          const s = 0.7 + rand() * 0.3;
+          bx = Math.sin(t) * 1.15 * s;
+          by = 2.95 + Math.sin(t) * Math.cos(t) * 0.72 * s;
+          bz = 0.38 + (rand() - 0.5) * 0.24;
+        } else {
+          // Flowing ribbon tails
+          const side = rand() > 0.5 ? 1 : -1;
+          const t = rand();
+          bx = side * (0.12 + t * 0.62) + (rand() - 0.5) * 0.14;
+          by = 2.85 - t * 1.35;
+          bz = 0.42 + Math.sin(t * 4.0) * 0.10;
+        }
+        setVec3(posWreath, i, bx, by, bz);
+      } else {
+        // Twin Hanging Golden Jingle Bells inside top arch
+        const side = rand() > 0.5 ? 0.52 : -0.52;
+        const h = rand();
+        const ang = rand() * Math.PI * 2.0;
+        const bellR = 0.14 + Math.pow(h, 1.4) * 0.34;
+        const bx = side + Math.cos(ang) * bellR;
+        const by = 2.15 - h * 0.75;
+        const bz = 0.22 + Math.sin(ang) * bellR;
+        setVec3(posWreath, i, bx, by, bz);
+      }
+    }
+
+    // Morph 2: Ultra-Detailed 6-Fold Crystalline Snowflake Mandala (圣诞雪晶)
+    {
+      const branch = i % 6;
+      const baseAngle = (branch / 6) * Math.PI * 2.0;
+      const along = Math.pow(rand(), 0.76) * 4.1;
+      let lx = along, ly = (rand() - 0.5) * 0.09;
+      const subPick = rand();
+      if (subPick > 0.34) {
+        const anchor = (0.24 + Math.floor(rand() * 5) * 0.15) * 4.1;
+        const sideLen = rand() * (1.45 - anchor * 0.22);
+        const sideSign = rand() > 0.5 ? 1 : -1;
+        lx = anchor + Math.cos(sideSign * Math.PI / 3) * sideLen;
+        ly = Math.sin(sideSign * Math.PI / 3) * sideLen;
+      } else if (subPick < 0.16) {
+        const hexR = 0.68 + Math.floor(rand() * 3) * 0.48;
+        const s = rand();
+        lx = ((1 - s) + Math.cos(Math.PI / 3) * s) * hexR;
+        ly = (Math.sin(Math.PI / 3) * s) * hexR;
+      }
+      const ca = Math.cos(baseAngle), sa = Math.sin(baseAngle);
+      setVec3(posSnowflake, i, lx * ca - ly * sa, lx * sa + ly * ca + 0.25, (rand() - 0.5) * 0.28);
+    }
+
+    // Morph 3: Heroic Grand Santa's Reindeer Sleigh (驯鹿雪橇)
+    {
+      const pt = sampleSleighAndReindeer(rand(), 1.38);
+      setVec3(posSleighBig, i, pt[0], pt[1] + 0.35, pt[2]);
+    }
+  }
+
+  let cursor = 0;
+  const TREE_BOTTOM = -2.95;
+  const TREE_HEIGHT = 6.55; // Apex at +3.60
+
+  // A. Ultra-Refined 12-Tier Sculpted Spruce Pine Needles (28,000 micro-particles)
+  for (let k = 0; k < COUNT_FOLIAGE; k++, cursor++) {
+    // 12 distinct cascading bough tiers with subtle shadow gaps between tiers
+    const tierIdx = Math.floor(Math.pow(rand(), 0.82) * 12);
+    const tierBaseT = tierIdx / 12.0;
+    const inTier = Math.pow(rand(), 0.78); // 0 = bottom lip of tier, 1 = top of tier
+    const t = Math.min(0.995, tierBaseT + inTier * (0.90 / 12.0));
+    const yBase = TREE_BOTTOM + t * TREE_HEIGHT;
+
+    // Tier flare: wider at bottom of each tier, tucked cleanly under upper tier
+    const tierFlare = 0.64 + 0.44 * Math.pow(1.0 - inTier, 0.72);
+    const maxRadius = Math.pow(1.0 - t, 0.90) * 2.52 * tierFlare;
+
+    // Distinct branch fingers radiating outward
+    const branches = Math.max(5, Math.round(11 - t * 5));
+    const angle = rand() * Math.PI * 2.0;
+    const finger = 0.78 + 0.26 * Math.pow(0.5 + 0.5 * Math.cos(angle * branches + tierIdx * 1.15), 1.35);
+
+    const radialFill = Math.pow(rand(), 0.46);
+    const r = maxRadius * finger * radialFill;
+    const droop = -Math.pow(radialFill, 1.9) * 0.28 * (1.0 - t * 0.5);
+
+    setVec3(posTree, cursor,
+      Math.cos(angle) * r + (rand() - 0.5) * 0.05,
+      yBase + droop + (rand() - 0.5) * 0.05,
+      Math.sin(angle) * r + (rand() - 0.5) * 0.05
+    );
+    metaData[cursor * 4 + 0] = 0;
+    metaData[cursor * 4 + 1] = t;
+    metaData[cursor * 4 + 2] = rand();
+    metaData[cursor * 4 + 3] = 1.4 + rand() * 1.6; // Ultra-fine pine needle glints!
+
+    varData[cursor * 3 + 0] = Math.min(1.0, Math.pow(radialFill, 1.45) * 0.96 + rand() * 0.14);
+    varData[cursor * 3 + 1] = rand();
+    varData[cursor * 3 + 2] = rand();
+    fillChristmasMorphs(cursor, 0);
+  }
+
+  // B. Crisp Double-Helix Golden Silk Ribbon Garland (7,400 particles)
+  for (let k = 0; k < COUNT_RIBBON; k++, cursor++) {
+    const strand = k % 2;
+    const t = rand();
+    const turns = 6.2;
+    const angle = t * Math.PI * 2.0 * turns + strand * Math.PI;
+    const baseR = Math.pow(1.0 - t, 0.90) * 2.58 + 0.09;
+    const widthOffset = (rand() - 0.5) * 0.09;
+    const y = TREE_BOTTOM + t * TREE_HEIGHT + Math.sin(angle * 2.0) * 0.04 + (rand() - 0.5) * 0.07;
+    const r = baseR + widthOffset;
+
+    setVec3(posTree, cursor, Math.cos(angle) * r, y, Math.sin(angle) * r);
+    metaData[cursor * 4 + 0] = 1;
+    metaData[cursor * 4 + 1] = t;
+    metaData[cursor * 4 + 2] = rand();
+    metaData[cursor * 4 + 3] = 1.8 + rand() * 1.9;
+    varData[cursor * 3 + 0] = rand();
+    varData[cursor * 3 + 1] = 0.7 + rand() * 0.3;
+    varData[cursor * 3 + 2] = rand();
+    fillChristmasMorphs(cursor, 1);
+  }
+
+  // C. 48 Sculpted 3D Spherical Jewel Baubles + Fairy Lights (4,200 particles)
+  const BAUBLE_COUNT = 48;
+  const BAUBLE_PTS = 64; // 3,072 particles forming real 3D glowing baubles
+  for (let b = 0; b < BAUBLE_COUNT; b++) {
+    const bt = 0.06 + (b / BAUBLE_COUNT) * 0.84;
+    const bAng = b * 2.399963; // Golden angle distribution!
+    const bR = Math.pow(1.0 - bt, 0.90) * 2.54;
+    const bx = Math.cos(bAng) * bR;
+    const bz = Math.sin(bAng) * bR;
+    const by = TREE_BOTTOM + bt * TREE_HEIGHT - 0.10;
+    const baubleRadius = 0.11 + (1.0 - bt) * 0.06;
+    const colorGroup = (b % 2 === 0) ? 0.2 : 0.8; // Alternating Ruby Red & Gold!
+
+    for (let p = 0; p < BAUBLE_PTS; p++, cursor++) {
+      const u = rand() * 2 - 1;
+      const th = rand() * Math.PI * 2;
+      const sq = Math.sqrt(1 - u * u);
+      const rr = baubleRadius * (0.85 + rand() * 0.15);
+      setVec3(posTree, cursor, bx + rr * sq * Math.cos(th), by + rr * u, bz + rr * sq * Math.sin(th));
+      metaData[cursor * 4 + 0] = 2;
+      metaData[cursor * 4 + 1] = bt;
+      metaData[cursor * 4 + 2] = rand();
+      metaData[cursor * 4 + 3] = (p === 0) ? 9.5 : (1.9 + rand() * 1.6); // 1 hero starburst glint per bauble!
+      varData[cursor * 3 + 0] = rand();
+      varData[cursor * 3 + 1] = colorGroup;
+      varData[cursor * 3 + 2] = (b / BAUBLE_COUNT);
+      fillChristmasMorphs(cursor, 2);
+    }
+  }
+  // Remaining fairy-light diamond glints scattered on outer tips
+  const remOrn = COUNT_ORNAMENT - BAUBLE_COUNT * BAUBLE_PTS;
+  for (let k = 0; k < remOrn; k++, cursor++) {
+    const t = 0.05 + Math.pow(rand(), 0.88) * 0.88;
+    const ang = rand() * Math.PI * 2;
+    const r = Math.pow(1.0 - t, 0.90) * 2.56 * (0.90 + rand() * 0.14);
+    const y = TREE_BOTTOM + t * TREE_HEIGHT - 0.08;
+    setVec3(posTree, cursor, Math.cos(ang) * r, y, Math.sin(ang) * r);
+    metaData[cursor * 4 + 0] = 2;
+    metaData[cursor * 4 + 1] = t;
+    metaData[cursor * 4 + 2] = rand();
+    metaData[cursor * 4 + 3] = 3.8 + rand() * 4.2;
+    varData[cursor * 3 + 0] = rand();
+    varData[cursor * 3 + 1] = rand();
+    varData[cursor * 3 + 2] = rand();
+    fillChristmasMorphs(cursor, 2);
+  }
+
+  // D. Faceted 3D Classic 5-Pointed Golden Christmas Star at Apex (0, 3.72, 0)
+  for (let k = 0; k < COUNT_STAR; k++, cursor++) {
+    const tipIdx = k % 5;
+    const aTip = Math.PI * 0.5 + (tipIdx / 5.0) * Math.PI * 2.0;
+    const aValL = aTip - Math.PI / 5.0;
+    const aValR = aTip + Math.PI / 5.0;
+    const outerR = 0.62, innerR = 0.25, depthZ = 0.18;
+
+    // Sample points along the 3D faceted star surface & crisp ridges
+    const side = rand() > 0.5 ? aValR : aValL;
+    const u = Math.pow(rand(), 0.72); // along center -> outer tip
+    const v = rand() * (1.0 - u);    // toward valley
+    const px = u * Math.cos(aTip) * outerR + v * Math.cos(side) * innerR;
+    const py = u * Math.sin(aTip) * outerR + v * Math.sin(side) * innerR;
+    const zSign = rand() > 0.5 ? 1 : -1;
+    const pz = zSign * (1.0 - u - v * 0.7) * depthZ;
+
+    setVec3(posTree, cursor, px, 3.72 + py, pz);
+    metaData[cursor * 4 + 0] = 3;
+    metaData[cursor * 4 + 1] = 1.0;
+    metaData[cursor * 4 + 2] = rand();
+    metaData[cursor * 4 + 3] = (k % 24 === 0) ? (8.5 + rand() * 5.0) : (2.0 + rand() * 2.0);
+    varData[cursor * 3 + 0] = rand();
+    varData[cursor * 3 + 1] = 1.0 - Math.min(1.0, Math.hypot(px, py) / outerR);
+    varData[cursor * 3 + 2] = rand();
+    fillChristmasMorphs(cursor, 3);
+  }
+
+  // E. 7 Sculpted 3D Christmas Gift Boxes with Golden Ribbons & Bows beneath Tree (6,600 particles)
+  const GIFTS = [
+    { x: -1.45, z:  1.15, w: 0.78, h: 0.68, d: 0.78, rot:  0.32, col: 0.2 },
+    { x:  1.38, z:  1.22, w: 0.86, h: 0.60, d: 0.72, rot: -0.42, col: 0.8 },
+    { x: -0.25, z:  1.78, w: 0.66, h: 0.58, d: 0.66, rot:  0.18, col: 0.2 },
+    { x:  1.88, z: -0.58, w: 0.76, h: 0.78, d: 0.76, rot:  0.55, col: 0.2 },
+    { x: -1.92, z: -0.45, w: 0.82, h: 0.62, d: 0.72, rot: -0.26, col: 0.8 },
+    { x:  0.65, z: -1.68, w: 0.74, h: 0.66, d: 0.74, rot:  0.40, col: 0.8 },
+    { x: -0.82, z: -1.55, w: 0.68, h: 0.56, d: 0.68, rot: -0.50, col: 0.2 }
+  ];
+  const PTS_PER_GIFT = Math.floor(COUNT_GIFTS / GIFTS.length);
+  for (let g = 0; g < GIFTS.length; g++) {
+    const G = GIFTS[g];
+    const cr = Math.cos(G.rot), sr = Math.sin(G.rot);
+    const count = (g === GIFTS.length - 1) ? (COUNT_GIFTS - g * PTS_PER_GIFT) : PTS_PER_GIFT;
+    for (let p = 0; p < count; p++, cursor++) {
+      let lx = 0, ly = 0, lz = 0, isRibbon = 0.0;
+      const pick = rand();
+      if (pick < 0.16) {
+        // Sculpted golden bow on top!
+        const t = rand() * Math.PI * 2;
+        const s = 0.55 + rand() * 0.45;
+        lx = Math.sin(t) * G.w * 0.36 * s;
+        ly = G.h + Math.abs(Math.sin(t) * Math.cos(t)) * 0.28 * s + 0.03;
+        lz = (rand() - 0.5) * 0.12;
+        isRibbon = 0.9;
+      } else {
+        // 6 faces of the 3D gift cube (emphasis on crisp edges & crossed golden ribbons)
+        const face = Math.floor(rand() * 6);
+        let u = rand() - 0.5, v = rand() - 0.5;
+        if (face === 0)      { lx =  0.5 * G.w; ly = (v + 0.5) * G.h; lz = u * G.d; if (Math.abs(u) < 0.09) isRibbon = 0.9; }
+        else if (face === 1) { lx = -0.5 * G.w; ly = (v + 0.5) * G.h; lz = u * G.d; if (Math.abs(u) < 0.09) isRibbon = 0.9; }
+        else if (face === 2) { lz =  0.5 * G.d; ly = (v + 0.5) * G.h; lx = u * G.w; if (Math.abs(u) < 0.09) isRibbon = 0.9; }
+        else if (face === 3) { lz = -0.5 * G.d; ly = (v + 0.5) * G.h; lx = u * G.w; if (Math.abs(u) < 0.09) isRibbon = 0.9; }
+        else if (face === 4) { ly =  G.h;       lx = u * G.w;         lz = v * G.d; if (Math.abs(u) < 0.09 || Math.abs(v) < 0.09) isRibbon = 0.9; }
+        else                 { ly =  0.02;      lx = u * G.w;         lz = v * G.d; }
+      }
+      const wx = G.x + lx * cr - lz * sr;
+      const wz = G.z + lx * sr + lz * cr;
+      const wy = TREE_BOTTOM - 0.52 + ly;
+      setVec3(posTree, cursor, wx, wy, wz);
+      metaData[cursor * 4 + 0] = 4;
+      metaData[cursor * 4 + 1] = 0.05;
+      metaData[cursor * 4 + 2] = rand();
+      metaData[cursor * 4 + 3] = isRibbon > 0.5 ? (2.2 + rand() * 1.4) : (1.7 + rand() * 1.3);
+      varData[cursor * 3 + 0] = G.col;
+      varData[cursor * 3 + 1] = isRibbon;
+      varData[cursor * 3 + 2] = rand();
+      fillChristmasMorphs(cursor, 4);
+    }
+  }
+
+  // F. Orbiting Santa's Reindeer Sleigh + Golden Stardust Trail high around the tree (4,800 particles)
+  for (let k = 0; k < COUNT_SLEIGH; k++, cursor++) {
+    const pt = sampleSleighAndReindeer(rand(), 0.52);
+    // Place on an orbital arc at radius ~3.55, height ~1.65, tangent to orbit
+    const orbitR = 3.55;
+    const wx = orbitR + pt[2];
+    const wy = 1.72 + pt[1];
+    const wz = pt[0];
+    setVec3(posTree, cursor, wx, wy, wz);
+    metaData[cursor * 4 + 0] = 5;
+    metaData[cursor * 4 + 1] = (pt[0] + 2.5) / 5.0;
+    metaData[cursor * 4 + 2] = rand();
+    metaData[cursor * 4 + 3] = pt[3] < 0.2 ? (1.4 + rand() * 1.8) : (2.0 + rand() * 1.8);
+    varData[cursor * 3 + 0] = rand();
+    varData[cursor * 3 + 1] = pt[3];
+    varData[cursor * 3 + 2] = rand();
+    fillChristmasMorphs(cursor, 5);
+  }
+
+  // G. Warm Wooden Trunk + Snowy Floor Rings (4,400 particles)
+  const TRUNK_PTS = 1100;
+  for (let k = 0; k < COUNT_FLOOR; k++, cursor++) {
+    if (k < TRUNK_PTS) {
+      const h = rand();
+      const ang = rand() * Math.PI * 2;
+      const r = (0.28 + (1.0 - h) * 0.14) * (0.75 + rand() * 0.25);
+      setVec3(posTree, cursor, Math.cos(ang) * r, TREE_BOTTOM - 0.52 + h * 0.82, Math.sin(ang) * r);
+      metaData[cursor * 4 + 0] = 6;
+      metaData[cursor * 4 + 1] = 0.0;
+      metaData[cursor * 4 + 2] = rand();
+      metaData[cursor * 4 + 3] = 2.0 + rand() * 1.6;
+      varData[cursor * 3 + 0] = rand();
+      varData[cursor * 3 + 1] = 0.9; // trunk
+      varData[cursor * 3 + 2] = rand();
+    } else {
+      const r = (rand() < 0.55)
+        ? (1.85 + Math.floor(rand() * 4) * 0.85 + (rand() - 0.5) * 0.16)
+        : (Math.pow(rand(), 0.65) * 5.2);
+      const ang = rand() * Math.PI * 2;
+      setVec3(posTree, cursor, Math.cos(ang) * r, TREE_BOTTOM - 0.52 + (rand() - 0.5) * 0.04, Math.sin(ang) * r);
+      metaData[cursor * 4 + 0] = 6;
+      metaData[cursor * 4 + 1] = Math.min(1.0, r / 5.2);
+      metaData[cursor * 4 + 2] = rand();
+      metaData[cursor * 4 + 3] = 1.6 + rand() * 1.8;
+      varData[cursor * 3 + 0] = rand();
+      varData[cursor * 3 + 1] = 0.1; // floor
+      varData[cursor * 3 + 2] = rand();
+    }
+    fillChristmasMorphs(cursor, 6);
+  }
+
+  // H. Falling 6-Pointed Crystalline Snowflakes (1,800 particles)
+  for (let k = 0; k < COUNT_SNOW; k++, cursor++) {
+    setVec3(posTree, cursor, (rand() - 0.5) * 20.0, (rand() - 0.5) * 13.0, (rand() - 0.5) * 18.0);
+    metaData[cursor * 4 + 0] = 7;
+    metaData[cursor * 4 + 1] = rand();
+    metaData[cursor * 4 + 2] = rand();
+    metaData[cursor * 4 + 3] = 3.2 + Math.pow(rand(), 1.8) * 6.5;
+    varData[cursor * 3 + 0] = rand();
+    varData[cursor * 3 + 1] = rand();
+    varData[cursor * 3 + 2] = rand();
+    fillChristmasMorphs(cursor, 7);
+  }
+
+  const particleVAO = gl.createVertexArray();
+  gl.bindVertexArray(particleVAO);
+  function bindAttr(loc, data, size) {
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+  }
+  bindAttr(0, posTree, 3);
+  bindAttr(1, posWreath, 3);
+  bindAttr(2, posSnowflake, 3);
+  bindAttr(3, posSleighBig, 3);
+  bindAttr(4, metaData, 4);
+  bindAttr(5, varData, 3);
+  gl.bindVertexArray(null);
+  const emptyVAO = gl.createVertexArray();
+
+  /* ============================================================================
+   * 5. MULTI-PASS HDR BLOOM FRAMEBUFFERS WITH SAFE FALLBACK
+   * ========================================================================== */
+  function createFBO(w, h) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, fboInternalFormat, w, h, 0, gl.RGBA, fboType, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fbo, tex, w, h };
+  }
+
+  let fboScene, fboTightA, fboTightB, fboWideA, fboWideB;
+  let canvasW = 1, canvasH = 1, dpr = 1;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvasW = Math.max(1, Math.floor(window.innerWidth * dpr));
+    canvasH = Math.max(1, Math.floor(window.innerHeight * dpr));
+    canvas.width = canvasW; canvas.height = canvasH;
+    [fboScene, fboTightA, fboTightB, fboWideA, fboWideB].forEach(f => {
+      if (!f) return; gl.deleteFramebuffer(f.fbo); gl.deleteTexture(f.tex);
+    });
+    fboScene  = createFBO(canvasW, canvasH);
+    fboTightA = createFBO(Math.max(1, canvasW >> 1), Math.max(1, canvasH >> 1));
+    fboTightB = createFBO(Math.max(1, canvasW >> 1), Math.max(1, canvasH >> 1));
+    fboWideA  = createFBO(Math.max(1, canvasW >> 2), Math.max(1, canvasH >> 2));
+    fboWideB  = createFBO(Math.max(1, canvasW >> 2), Math.max(1, canvasH >> 2));
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ============================================================================
+   * 6. 3D MATRIX MATH
+   * ========================================================================== */
+  function mat4Perspective(fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,(2*far*near)*nf,0]);
+  }
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0]-target[0], zy = eye[1]-target[1], zz = eye[2]-target[2];
+    let l = Math.hypot(zx,zy,zz)||1; zx/=l; zy/=l; zz/=l;
+    let xx = up[1]*zz-up[2]*zy, xy = up[2]*zx-up[0]*zz, xz = up[0]*zy-up[1]*zx;
+    l = Math.hypot(xx,xy,xz)||1; xx/=l; xy/=l; xz/=l;
+    let yx = zy*xz-zz*xy, yy = zz*xx-zx*xz, yz = zx*xy-zy*xx;
+    return new Float32Array([
+      xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+      -(xx*eye[0]+xy*eye[1]+xz*eye[2]), -(yx*eye[0]+yy*eye[1]+yz*eye[2]), -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1
+    ]);
+  }
+
+  /* ============================================================================
+   * 7. CHRISTMAS MUSIC BOX (SILENT NIGHT / WINTER CELESTA) & MIC ANALYSER
+   * ========================================================================== */
+  let audioCtx = null, masterGain = null, analyser = null, freqData = null;
+  let musicRunning = false, musicTimer = null, padNodes = [];
+  let micStream = null, micSource = null, micActive = false;
+
+  // Classic "Silent Night" crystalline celesta motif (Hz, duration ms)
+  const SILENT_NIGHT = [
+    [783.99, 700], [880.00, 320], [783.99, 500], [659.25, 1100],
+    [783.99, 700], [880.00, 320], [783.99, 500], [659.25, 1100],
+    [1174.66, 850], [1174.66, 480], [987.77, 1100],
+    [1046.50, 850], [1046.50, 480], [783.99, 1150],
+    [880.00, 800], [880.00, 480], [1046.50, 680], [987.77, 340], [880.00, 480],
+    [783.99, 700], [880.00, 320], [783.99, 500], [659.25, 1250]
+  ];
+  const CHIME_NOTES = [523.25, 659.25, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51, 1567.98];
+  let melodyStep = 0;
+
+  function ensureAudio() {
+    if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.55;
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.84;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+
+    const delayL = audioCtx.createDelay(1.5), delayR = audioCtx.createDelay(1.5);
+    delayL.delayTime.value = 0.36; delayR.delayTime.value = 0.52;
+    const fbL = audioCtx.createGain(), fbR = audioCtx.createGain();
+    fbL.gain.value = 0.34; fbR.gain.value = 0.32;
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2500;
+
+    masterGain.connect(analyser); analyser.connect(audioCtx.destination);
+    masterGain.connect(lp); lp.connect(delayL); delayL.connect(fbL);
+    fbL.connect(delayR); delayR.connect(fbR); fbR.connect(delayL);
+    delayL.connect(analyser); delayR.connect(analyser);
+  }
+
+  function playChime(freq, volume = 0.13, duration = 2.6) {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
+    o1.type = 'sine'; o2.type = 'triangle';
+    o1.frequency.setValueAtTime(freq, now); o2.frequency.setValueAtTime(freq * 2.0, now);
+    const g1 = audioCtx.createGain(), g2 = audioCtx.createGain();
+    g1.gain.setValueAtTime(0.0001, now);
+    g1.gain.exponentialRampToValueAtTime(volume, now + 0.016);
+    g1.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    g2.gain.setValueAtTime(0.0001, now);
+    g2.gain.exponentialRampToValueAtTime(volume * 0.15, now + 0.012);
+    g2.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.45);
+    o1.connect(g1); o2.connect(g2); g1.connect(masterGain); g2.connect(masterGain);
+    o1.start(now); o2.start(now); o1.stop(now + duration + 0.05); o2.stop(now + duration * 0.5 + 0.05);
+  }
+
+  function startMusicBox() {
+    ensureAudio();
+    if (musicRunning) return;
+    musicRunning = true;
+    const now = audioCtx.currentTime;
+    const pf = audioCtx.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 620;
+    const pg = audioCtx.createGain(); pg.gain.setValueAtTime(0.0001, now); pg.gain.linearRampToValueAtTime(0.055, now + 2.0);
+    pf.connect(pg); pg.connect(masterGain);
+    padNodes = [130.81, 196.00, 329.63].map((f, i) => {
+      const o = audioCtx.createOscillator();
+      o.type = i === 0 ? 'sine' : 'triangle'; o.frequency.value = f; o.detune.value = (i - 1) * 4;
+      o.connect(pf); o.start(now); return o;
+    });
+    padNodes._gain = pg;
+
+    const tick = () => {
+      if (!musicRunning) return;
+      const [freq, ms] = SILENT_NIGHT[melodyStep % SILENT_NIGHT.length];
+      melodyStep++;
+      playChime(freq, 0.12, 2.8);
+      musicTimer = setTimeout(tick, ms);
+    };
+    tick();
+  }
+
+  function stopMusicBox() {
+    musicRunning = false;
+    if (musicTimer) clearTimeout(musicTimer);
+    if (padNodes._gain && audioCtx) {
+      const now = audioCtx.currentTime;
+      padNodes._gain.gain.cancelScheduledValues(now);
+      padNodes._gain.gain.linearRampToValueAtTime(0.0001, now + 0.5);
+      const s = padNodes.slice();
+      setTimeout(() => s.forEach(o => { try { o.stop(); } catch (_) {} }), 550);
+    }
+    padNodes = [];
+  }
+
+  async function toggleMic() {
+    if (micActive) {
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      if (micSource) micSource.disconnect();
+      micStream = null; micSource = null; micActive = false;
+      micBtn.classList.remove('active'); showToast('已关闭麦克风律动'); return;
+    }
+    try {
+      ensureAudio();
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micSource = audioCtx.createMediaStreamSource(micStream);
+      micSource.connect(analyser);
+      micActive = true; micBtn.classList.add('active'); showToast('麦克风律动已开启');
+    } catch (_) { showToast('无法访问麦克风，请检查浏览器权限'); }
+  }
+
+  /* ============================================================================
+   * 8. INTERACTIVE STATE & CONTROLS
+   * ========================================================================== */
+  const cam = {
+    yaw: 0.25, pitch: 0.16, dist: 11.4,
+    targetYaw: 0.25, targetPitch: 0.16, targetDist: 11.4,
+    autoRotate: true, dragging: false, lastX: 0, lastY: 0, downX: 0, downY: 0, downTime: 0
+  };
+  let stateFrom = 0, stateTo = 0, morphProgress = 1.0;
+  let introTime = 0.0, introCrownTriggered = false;
+  let currentPaletteIdx = 0;
+  const activeColors = JSON.parse(JSON.stringify(PALETTES[0]));
+  const FORCE_MODES = ['漩涡', '斥力', '引力'];
+  let forceMode = 0;
+
+  const pointer = { ndcX: 0, ndcY: 0, active: 0, targetActive: 0, rayOrigin: [0,0,11.4], rayDir: [0,0,-1] };
+  const wave = { origin: [0, 0.2, 0], radius: 0, strength: 0 };
+  const comet = { active: 0, t: 0, pos: [0, -3.0, 0], crownBurst: 0 };
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function lerp3(dst, src, t) { dst[0]+=(src[0]-dst[0])*t; dst[1]+=(src[1]-dst[1])*t; dst[2]+=(src[2]-dst[2])*t; }
+
+  function computeCameraEye() {
+    const cp = Math.cos(cam.pitch);
+    return [Math.sin(cam.yaw)*cp*cam.dist, Math.sin(cam.pitch)*cam.dist + 0.52, Math.cos(cam.yaw)*cp*cam.dist];
+  }
+  function updatePointerRay(eye, target, fovy, aspect) {
+    let fx=target[0]-eye[0], fy=target[1]-eye[1], fz=target[2]-eye[2], fl=Math.hypot(fx,fy,fz)||1;
+    fx/=fl; fy/=fl; fz/=fl;
+    let rx=-fz, ry=0, rz=fx, rl=Math.hypot(rx,ry,rz)||1; rx/=rl; rz/=rl;
+    let ux=ry*fz-rz*fy, uy=rz*fx-rx*fz, uz=rx*fy-ry*fx;
+    const th = Math.tan(fovy*0.5);
+    let dx=fx+rx*(pointer.ndcX*aspect*th)+ux*(pointer.ndcY*th);
+    let dy=fy+ry*(pointer.ndcX*aspect*th)+uy*(pointer.ndcY*th);
+    let dz=fz+rz*(pointer.ndcX*aspect*th)+uz*(pointer.ndcY*th);
+    const dl=Math.hypot(dx,dy,dz)||1;
+    pointer.rayOrigin=[eye[0],eye[1],eye[2]]; pointer.rayDir=[dx/dl,dy/dl,dz/dl];
+  }
+
+  function triggerShockwave(cx, cy) {
+    const eye = computeCameraEye(), target = [0, 0.42, 0], aspect = canvasW / canvasH;
+    pointer.ndcX = (cx / window.innerWidth) * 2 - 1;
+    pointer.ndcY = 1 - (cy / window.innerHeight) * 2;
+    updatePointerRay(eye, target, 46 * Math.PI / 180, aspect);
+    const d = Math.hypot(eye[0]-target[0], eye[1]-target[1], eye[2]-target[2]) * 0.92;
+    wave.origin = [pointer.rayOrigin[0]+pointer.rayDir[0]*d, pointer.rayOrigin[1]+pointer.rayDir[1]*d, pointer.rayOrigin[2]+pointer.rayDir[2]*d];
+    wave.radius = 0.05; wave.strength = 1.0;
+    if (audioCtx && audioCtx.state === 'running') playChime(CHIME_NOTES[Math.floor(Math.random()*CHIME_NOTES.length)], 0.16, 2.5);
+  }
+
+  let wishTimeout = null;
+  function launchWish(text) {
+    if (stateTo !== 0) setMorphState(0);
+    comet.active = 1.0; comet.t = 0.0; comet.crownBurst = 0.0;
+    if (audioCtx && audioCtx.state === 'running') {
+      [0, 2, 4, 6, 8].forEach((n, i) => setTimeout(() => playChime(CHIME_NOTES[n], 0.13, 2.8), i * 105));
+    }
+    const wishSky = document.getElementById('wishSky');
+    document.getElementById('wishSkyText').textContent = (text || '').trim() || '愿圣诞星光常伴，岁岁平安喜乐';
+    clearTimeout(wishTimeout);
+    wishSky.classList.remove('show');
+    setTimeout(() => wishSky.classList.add('show'), 1100);
+    wishTimeout = setTimeout(() => wishSky.classList.remove('show'), 7500);
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    cam.dragging = true; cam.lastX = cam.downX = e.clientX; cam.lastY = cam.downY = e.clientY;
+    cam.downTime = performance.now(); pointer.targetActive = 1.0; dimHint();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    pointer.ndcX = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.ndcY = 1 - (e.clientY / window.innerHeight) * 2;
+    pointer.targetActive = 1.0;
+    if (cam.dragging) {
+      cam.targetYaw -= (e.clientX - cam.lastX) * 0.0058;
+      cam.targetPitch = Math.max(-0.52, Math.min(1.12, cam.targetPitch + (e.clientY - cam.lastY) * 0.0046));
+      cam.lastX = e.clientX; cam.lastY = e.clientY;
+    }
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    const moved = Math.hypot(e.clientX - cam.downX, e.clientY - cam.downY);
+    cam.dragging = false;
+    if (moved < 7 && performance.now() - cam.downTime < 320) triggerShockwave(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('pointerleave', () => { cam.dragging = false; pointer.targetActive = 0.0; });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault(); cam.targetDist = Math.max(5.5, Math.min(19.5, cam.targetDist + e.deltaY * 0.007)); dimHint();
+  }, { passive: false });
+
+  const hud = document.getElementById('hud'), hudRestoreBtn = document.getElementById('hudRestoreBtn');
+  const audioBtn = document.getElementById('audioBtn'), micBtn = document.getElementById('micBtn');
+  const autoRotateBtn = document.getElementById('autoRotateBtn'), snapBtn = document.getElementById('snapBtn');
+  const hideHudBtn = document.getElementById('hideHudBtn'), forceBtn = document.getElementById('forceBtn');
+  const wishToggleBtn = document.getElementById('wishToggleBtn'), wishForm = document.getElementById('wishForm');
+  const wishInput = document.getElementById('wishInput'), toastEl = document.getElementById('toast');
+  const hintText = document.getElementById('hintText'), brandDot = document.getElementById('brandDot');
+
+  autoRotateBtn.classList.add('active');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  }
+  let hintDimmed = false;
+  function dimHint() { if (hintDimmed) return; hintDimmed = true; hintText.classList.add('dimmed'); }
+  setTimeout(dimHint, 8500);
+
+  function setMorphState(idx) {
+    if (idx === stateTo && morphProgress >= 0.99) return;
+    stateFrom = stateTo; stateTo = idx; morphProgress = 0.0;
+    if (idx !== 0) { introTime = 10.0; introCrownTriggered = true; }
+    document.querySelectorAll('#morphGroup .pill-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.state) === idx));
+    if (audioCtx && audioCtx.state === 'running') playChime(CHIME_NOTES[(idx * 2 + 1) % CHIME_NOTES.length], 0.12, 2.4);
+  }
+  function setPalette(idx) {
+    currentPaletteIdx = idx; const p = PALETTES[idx];
+    document.documentElement.style.setProperty('--accent', p.accent);
+    document.documentElement.style.setProperty('--accent-glow', p.accentGlow);
+    brandDot.style.background = p.accent; brandDot.style.boxShadow = `0 0 10px ${p.accent}`;
+    document.querySelectorAll('#paletteGroup .swatch').forEach(s => s.classList.toggle('active', Number(s.dataset.palette) === idx));
+    showToast(`圣诞主题 · ${p.name}`);
+  }
+
+  document.getElementById('morphGroup').addEventListener('click', e => { const b = e.target.closest('.pill-btn'); if (b) setMorphState(Number(b.dataset.state)); });
+  document.getElementById('paletteGroup').addEventListener('click', e => { const s = e.target.closest('.swatch'); if (s) setPalette(Number(s.dataset.palette)); });
+  forceBtn.addEventListener('click', () => { forceMode = (forceMode + 1) % FORCE_MODES.length; forceBtn.textContent = `力场 · ${FORCE_MODES[forceMode]}`; showToast(`鼠标力场：${FORCE_MODES[forceMode]}`); });
+  audioBtn.addEventListener('click', () => {
+    if (musicRunning) { stopMusicBox(); audioBtn.classList.remove('active'); showToast('已暂停圣诞八音盒'); }
+    else { startMusicBox(); audioBtn.classList.add('active'); showToast('平安夜八音盒声景已开启'); }
+  });
+  micBtn.addEventListener('click', toggleMic);
+  function replayIntro() {
+    if (stateTo !== 0) { stateFrom = stateTo; stateTo = 0; morphProgress = 1.0; document.querySelectorAll('#morphGroup .pill-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.state) === 0)); }
+    introTime = 0.0; introCrownTriggered = false;
+    comet.active = 0; comet.crownBurst = 0;
+    showToast('正在重播圣诞树诞生动画');
+  }
+  document.getElementById('replayBtn').addEventListener('click', replayIntro);
+  autoRotateBtn.addEventListener('click', () => { cam.autoRotate = !cam.autoRotate; autoRotateBtn.classList.toggle('active', cam.autoRotate); });
+  function toggleHud(force) {
+    const hide = typeof force === 'boolean' ? force : !hud.classList.contains('hidden');
+    hud.classList.toggle('hidden', hide); hudRestoreBtn.classList.toggle('visible', hide);
+    if (hide) wishForm.classList.remove('open');
+  }
+  hideHudBtn.addEventListener('click', () => toggleHud(true));
+  hudRestoreBtn.addEventListener('click', () => toggleHud(false));
+  wishToggleBtn.addEventListener('click', () => { if (wishForm.classList.toggle('open')) setTimeout(() => wishInput.focus(), 60); });
+  wishForm.addEventListener('submit', e => { e.preventDefault(); const v = wishInput.value; wishInput.value = ''; wishForm.classList.remove('open'); launchWish(v); });
+  function saveSnapshot() {
+    const a = document.createElement('a'); a.download = `noel-lumiere-${Date.now()}.png`; a.href = canvas.toDataURL('image/png'); a.click();
+    showToast('高清圣诞壁纸已保存');
+  }
+  snapBtn.addEventListener('click', saveSnapshot);
+  window.addEventListener('keydown', e => {
+    if (document.activeElement === wishInput) { if (e.key === 'Escape') wishForm.classList.remove('open'); return; }
+    const k = e.key.toLowerCase();
+    if (k==='1') setMorphState(0); else if (k==='2') setMorphState(1); else if (k==='3') setMorphState(2); else if (k==='4') setMorphState(3);
+    else if (k==='c') setPalette((currentPaletteIdx+1)%PALETTES.length); else if (k==='h') toggleHud();
+    else if (k==='m') audioBtn.click(); else if (k==='s') saveSnapshot(); else if (k==='w') wishToggleBtn.click(); else if (k==='r') replayIntro();
+    else if (e.code==='Space') { e.preventDefault(); autoRotateBtn.click(); }
+  });
+
+  /* ============================================================================
+   * 9. UNIFORMS & 60FPS MULTI-PASS RENDER LOOP
+   * ========================================================================== */
+  const uBg = {
+    bgTop: gl.getUniformLocation(progBg, 'uBgTop'), bgBot: gl.getUniformLocation(progBg, 'uBgBot'),
+    accent: gl.getUniformLocation(progBg, 'uAccent'), time: gl.getUniformLocation(progBg, 'uTime'),
+    aspect: gl.getUniformLocation(progBg, 'uAspect'), audioBass: gl.getUniformLocation(progBg, 'uAudioBass')
+  };
+  const uP = {
+    proj: gl.getUniformLocation(progParticles, 'uProj'), view: gl.getUniformLocation(progParticles, 'uView'),
+    time: gl.getUniformLocation(progParticles, 'uTime'), pixelRatio: gl.getUniformLocation(progParticles, 'uPixelRatio'),
+    stateFrom: gl.getUniformLocation(progParticles, 'uStateFrom'), stateTo: gl.getUniformLocation(progParticles, 'uStateTo'),
+    morph: gl.getUniformLocation(progParticles, 'uMorph'),
+    colFoliageA: gl.getUniformLocation(progParticles, 'uColFoliageA'), colFoliageB: gl.getUniformLocation(progParticles, 'uColFoliageB'),
+    colRibbon: gl.getUniformLocation(progParticles, 'uColRibbon'), colOrnamentA: gl.getUniformLocation(progParticles, 'uColOrnamentA'),
+    colOrnamentB: gl.getUniformLocation(progParticles, 'uColOrnamentB'), colStar: gl.getUniformLocation(progParticles, 'uColStar'),
+    colSnow: gl.getUniformLocation(progParticles, 'uColSnow'), colGiftA: gl.getUniformLocation(progParticles, 'uColGiftA'),
+    colGiftB: gl.getUniformLocation(progParticles, 'uColGiftB'),
+    rayOrigin: gl.getUniformLocation(progParticles, 'uRayOrigin'), rayDir: gl.getUniformLocation(progParticles, 'uRayDir'),
+    pointerActive: gl.getUniformLocation(progParticles, 'uPointerActive'), forceMode: gl.getUniformLocation(progParticles, 'uForceMode'),
+    waveOrigin: gl.getUniformLocation(progParticles, 'uWaveOrigin'), waveRadius: gl.getUniformLocation(progParticles, 'uWaveRadius'),
+    waveStrength: gl.getUniformLocation(progParticles, 'uWaveStrength'), cometPos: gl.getUniformLocation(progParticles, 'uCometPos'),
+    cometActive: gl.getUniformLocation(progParticles, 'uCometActive'), crownBurst: gl.getUniformLocation(progParticles, 'uCrownBurst'),
+    introTime: gl.getUniformLocation(progParticles, 'uIntroTime'),
+    audioBass: gl.getUniformLocation(progParticles, 'uAudioBass'), audioMid: gl.getUniformLocation(progParticles, 'uAudioMid'),
+    audioHigh: gl.getUniformLocation(progParticles, 'uAudioHigh')
+  };
+  const uBrightScene = gl.getUniformLocation(progBright, 'uScene');
+  const uBlurTex = gl.getUniformLocation(progBlur, 'uTex'), uBlurDir = gl.getUniformLocation(progBlur, 'uDir');
+  const uCompScene = gl.getUniformLocation(progComposite, 'uScene');
+  const uCompTight = gl.getUniformLocation(progComposite, 'uBloomTight');
+  const uCompWide  = gl.getUniformLocation(progComposite, 'uBloomWide');
+  const uCompTime  = gl.getUniformLocation(progComposite, 'uTime');
+
+  let lastTime = performance.now(), elapsed = 0, smoothBass = 0, smoothMid = 0, smoothHigh = 0;
+  function drawFullscreen() { gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  function blurPass(srcTex, dstFBO, dx, dy) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstFBO.fbo); gl.viewport(0, 0, dstFBO.w, dstFBO.h);
+    gl.useProgram(progBlur); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
+    gl.uniform1i(uBlurTex, 0); gl.uniform2f(uBlurDir, dx / dstFBO.w, dy / dstFBO.h); drawFullscreen();
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min((now - lastTime) * 0.001, 0.05); lastTime = now; elapsed += dt;
+
+    if (cam.autoRotate && !cam.dragging) cam.targetYaw += dt * 0.22;
+    const damp = 1.0 - Math.exp(-dt * 6.5);
+    cam.yaw = lerp(cam.yaw, cam.targetYaw, damp);
+    cam.pitch = lerp(cam.pitch, cam.targetPitch, damp);
+    cam.dist = lerp(cam.dist, cam.targetDist, damp);
+
+    const tp = PALETTES[currentPaletteIdx], cd = 1.0 - Math.exp(-dt * 3.8);
+    ['bgTop','bgBot','foliageA','foliageB','ribbon','ornamentA','ornamentB','star','snow','giftA','giftB']
+      .forEach(k => lerp3(activeColors[k], tp[k], cd));
+
+    if (morphProgress < 1.0) morphProgress = Math.min(1.0, morphProgress + dt * 0.58);
+    if (introTime < 10.0) {
+      introTime += dt;
+      if (!introCrownTriggered && introTime >= 4.25) {
+        introCrownTriggered = true;
+        comet.crownBurst = 0.95;
+        wave.origin = [0, 3.72, 0]; wave.radius = 0.08; wave.strength = 0.95;
+        if (audioCtx && audioCtx.state === 'running') {
+          [0, 2, 4, 6].forEach((n, i) => setTimeout(() => playChime(CHIME_NOTES[n], 0.12, 2.8), i * 90));
+        }
+      }
+    }
+    pointer.active = lerp(pointer.active, pointer.targetActive, 1.0 - Math.exp(-dt * 8.0));
+    if (wave.strength > 0.001) { wave.radius += dt * 5.2; wave.strength = Math.max(0, wave.strength - dt * 0.72); }
+
+    if (comet.active > 0.001) {
+      comet.t += dt * 0.62;
+      if (comet.t < 1.0) {
+        const ang = comet.t * Math.PI * 2.0 * 3.5, r = Math.pow(1.0 - comet.t, 0.9) * 2.62;
+        comet.pos = [Math.cos(ang)*r, TREE_BOTTOM + comet.t * (TREE_HEIGHT + 0.12), Math.sin(ang)*r];
+      } else {
+        comet.active = 0; comet.crownBurst = 1.0;
+        wave.origin = [0, 3.72, 0]; wave.radius = 0.1; wave.strength = 1.15;
+      }
+    }
+    if (comet.crownBurst > 0.001) comet.crownBurst = Math.max(0, comet.crownBurst - dt * 0.65);
+
+    let rb = 0, rm = 0, rh = 0;
+    if (analyser && (musicRunning || micActive)) {
+      analyser.getByteFrequencyData(freqData);
+      for (let i=0; i<8; i++) rb += freqData[i];
+      for (let i=8; i<32; i++) rm += freqData[i];
+      for (let i=32; i<96; i++) rh += freqData[i];
+      rb /= 2040; rm /= 6120; rh /= 16320;
+    }
+    smoothBass = lerp(smoothBass, rb, 0.18); smoothMid = lerp(smoothMid, rm, 0.18); smoothHigh = lerp(smoothHigh, rh, 0.18);
+
+    const aspect = canvasW / canvasH, fovy = 46 * Math.PI / 180;
+    const eye = computeCameraEye(), target = [0, 0.42, 0];
+    const proj = mat4Perspective(fovy, aspect, 0.1, 80.0);
+    const view = mat4LookAt(eye, target, [0, 1, 0]);
+    updatePointerRay(eye, target, fovy, aspect);
+
+    // PASS 1: Scene
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fbo);
+    gl.viewport(0, 0, fboScene.w, fboScene.h);
+    gl.disable(gl.BLEND);
+    gl.useProgram(progBg);
+    gl.uniform3fv(uBg.bgTop, activeColors.bgTop); gl.uniform3fv(uBg.bgBot, activeColors.bgBot);
+    gl.uniform3fv(uBg.accent, activeColors.ribbon); gl.uniform1f(uBg.time, elapsed);
+    gl.uniform1f(uBg.aspect, aspect); gl.uniform1f(uBg.audioBass, smoothBass);
+    drawFullscreen();
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(progParticles);
+    gl.uniformMatrix4fv(uP.proj, false, proj); gl.uniformMatrix4fv(uP.view, false, view);
+    gl.uniform1f(uP.time, elapsed); gl.uniform1f(uP.pixelRatio, dpr);
+    gl.uniform1i(uP.stateFrom, stateFrom); gl.uniform1i(uP.stateTo, stateTo); gl.uniform1f(uP.morph, morphProgress);
+    gl.uniform3fv(uP.colFoliageA, activeColors.foliageA); gl.uniform3fv(uP.colFoliageB, activeColors.foliageB);
+    gl.uniform3fv(uP.colRibbon, activeColors.ribbon); gl.uniform3fv(uP.colOrnamentA, activeColors.ornamentA);
+    gl.uniform3fv(uP.colOrnamentB, activeColors.ornamentB); gl.uniform3fv(uP.colStar, activeColors.star);
+    gl.uniform3fv(uP.colSnow, activeColors.snow); gl.uniform3fv(uP.colGiftA, activeColors.giftA);
+    gl.uniform3fv(uP.colGiftB, activeColors.giftB);
+    gl.uniform3fv(uP.rayOrigin, pointer.rayOrigin); gl.uniform3fv(uP.rayDir, pointer.rayDir);
+    gl.uniform1f(uP.pointerActive, pointer.active); gl.uniform1i(uP.forceMode, forceMode);
+    gl.uniform3fv(uP.waveOrigin, wave.origin); gl.uniform1f(uP.waveRadius, wave.radius); gl.uniform1f(uP.waveStrength, wave.strength);
+    gl.uniform3fv(uP.cometPos, comet.pos); gl.uniform1f(uP.cometActive, comet.active); gl.uniform1f(uP.crownBurst, comet.crownBurst); gl.uniform1f(uP.introTime, introTime);
+    gl.uniform1f(uP.audioBass, smoothBass); gl.uniform1f(uP.audioMid, smoothMid); gl.uniform1f(uP.audioHigh, smoothHigh);
+    gl.bindVertexArray(particleVAO);
+    gl.drawArrays(gl.POINTS, 0, TOTAL_PARTICLES);
+
+    // PASS 2: Bloom
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboTightA.fbo); gl.viewport(0, 0, fboTightA.w, fboTightA.h);
+    gl.useProgram(progBright); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+    gl.uniform1i(uBrightScene, 0); drawFullscreen();
+    blurPass(fboTightA.tex, fboTightB, 1.4, 0.0); blurPass(fboTightB.tex, fboTightA, 0.0, 1.4);
+    blurPass(fboTightA.tex, fboWideA, 1.8, 0.0);  blurPass(fboWideA.tex, fboWideB, 0.0, 1.8);
+    blurPass(fboWideB.tex, fboWideA, 2.2, 0.0);   blurPass(fboWideA.tex, fboWideB, 0.0, 2.2);
+
+    // PASS 3: ACES Composite
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvasW, canvasH);
+    gl.useProgram(progComposite);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboScene.tex); gl.uniform1i(uCompScene, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboTightA.tex); gl.uniform1i(uCompTight, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, fboWideB.tex); gl.uniform1i(uCompWide, 2);
+    gl.uniform1f(uCompTime, elapsed);
+    drawFullscreen();
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
