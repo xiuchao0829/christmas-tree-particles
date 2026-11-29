@@ -2244,10 +2244,44 @@
   document.getElementById('morphGroup').addEventListener('click', e => { const b = e.target.closest('.pill-btn'); if (b) setMorphState(Number(b.dataset.state)); });
   document.getElementById('paletteGroup').addEventListener('click', e => { const s = e.target.closest('.swatch'); if (s) setPalette(Number(s.dataset.palette)); });
   forceBtn.addEventListener('click', () => { forceMode = (forceMode + 1) % FORCE_MODES.length; forceBtn.textContent = `力场 · ${FORCE_MODES[forceMode]}`; showToast(`鼠标力场：${FORCE_MODES[forceMode]}`); });
+  let userMutedMusic = false;
   audioBtn.addEventListener('click', () => {
-    if (musicRunning) { stopMusicBox(); audioBtn.classList.remove('active'); showToast('已暂停圣诞八音盒'); }
-    else { startMusicBox(); audioBtn.classList.add('active'); showToast('平安夜八音盒声景已开启'); }
+    if (musicRunning) { userMutedMusic = true; stopMusicBox(); audioBtn.classList.remove('active'); showToast('已暂停圣诞八音盒'); }
+    else { userMutedMusic = false; startMusicBox(); audioBtn.classList.add('active'); showToast('平安夜八音盒声景已开启'); }
   });
+
+  // Default autoplay: start Silent Night celesta immediately, with automatic unlock on first gesture if browser blocks autoplay
+  function initDefaultMusic() {
+    try {
+      startMusicBox();
+      audioBtn.classList.add('active');
+    } catch (_) {}
+    const unlockAudio = (e) => {
+      if (userMutedMusic) return;
+      if (e && e.target && audioBtn.contains(e.target)) return;
+      if (!musicRunning) {
+        startMusicBox();
+        audioBtn.classList.add('active');
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().then(() => {
+          if (musicRunning && !userMutedMusic) {
+            const [freq] = SILENT_NIGHT[melodyStep % SILENT_NIGHT.length];
+            playChime(freq, 0.12, 2.8);
+          }
+        }).catch(() => {});
+      }
+      if (audioCtx && audioCtx.state === 'running') {
+        window.removeEventListener('pointerdown', unlockAudio, true);
+        window.removeEventListener('touchstart', unlockAudio, true);
+        window.removeEventListener('keydown', unlockAudio, true);
+      }
+    };
+    window.addEventListener('pointerdown', unlockAudio, true);
+    window.addEventListener('touchstart', unlockAudio, true);
+    window.addEventListener('keydown', unlockAudio, true);
+  }
+  initDefaultMusic();
   micBtn.addEventListener('click', toggleMic);
   function replayIntro() {
     if (stateTo !== 0) { stateFrom = stateTo; stateTo = 0; morphProgress = 1.0; document.querySelectorAll('#morphGroup .pill-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.state) === 0)); }
