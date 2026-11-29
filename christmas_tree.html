@@ -352,15 +352,14 @@
     width: 96px;
     padding: 5px 5px 14px 5px;
     border-radius: 10px;
-    background: rgba(14, 18, 30, 0.72);
-    border: 1px solid rgba(246, 211, 139, 0.42);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 18px rgba(246, 211, 139, 0.22);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(14, 18, 30, 0.94);
+    border: 1.5px solid rgba(246, 211, 139, 0.58);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
     pointer-events: auto;
     cursor: pointer;
-    will-change: transform, opacity;
-    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    contain: layout style paint;
   }
   .photo-card:hover {
     border-color: var(--accent);
@@ -835,7 +834,7 @@
   const canvas = document.getElementById('gl-canvas');
   const gl = canvas.getContext('webgl2', {
     antialias: false, alpha: false, depth: false, stencil: false,
-    powerPreference: 'high-performance', preserveDrawingBuffer: true
+    powerPreference: 'high-performance', preserveDrawingBuffer: false
   });
 
   const isMobile = /Mobi|Android|iPhone|iPad|iPod|MicroMessenger/i.test(navigator.userAgent);
@@ -2226,10 +2225,8 @@
   hudRestoreBtn.addEventListener('click', () => toggleHud(false));
   wishToggleBtn.addEventListener('click', () => { if (wishForm.classList.toggle('open')) setTimeout(() => wishInput.focus(), 60); });
   wishForm.addEventListener('submit', e => { e.preventDefault(); const v = wishInput.value; wishInput.value = ''; wishForm.classList.remove('open'); launchWish(v); });
-  function saveSnapshot() {
-    const a = document.createElement('a'); a.download = `noel-lumiere-${Date.now()}.png`; a.href = canvas.toDataURL('image/png'); a.click();
-    showToast('高清圣诞壁纸已保存');
-  }
+  let pendingSnapshot = false;
+  function saveSnapshot() { pendingSnapshot = true; }
   snapBtn.addEventListener('click', saveSnapshot);
   window.addEventListener('keydown', e => {
     if (document.activeElement === wishInput) { if (e.key === 'Escape') wishForm.classList.remove('open'); return; }
@@ -2492,11 +2489,14 @@
       const sx = (cx / cw * 0.5 + 0.5) * vw;
       const sy = (0.5 - cy / cw * 0.5) * vh;
 
-      const scale = Math.max(0.42, Math.min(1.35, 9.6 / zCam));
-      const depthAlpha = Math.max(0.38, Math.min(1.0, (16.5 - zCam) / 7.5)) * introFade;
-      p.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+      const scale = Math.max(0.44, Math.min(1.28, 9.4 / zCam));
+      // Smoothly dim when passing behind the tree center (zCam > cam.dist) for natural 3D orbit depth
+      const behindFactor = zCam > cam.dist + 0.4 ? Math.max(0.28, 1.0 - (zCam - cam.dist - 0.4) * 0.22) : 1.0;
+      const depthAlpha = behindFactor * introFade;
+      p.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
       p.el.style.opacity = depthAlpha.toFixed(3);
-      p.el.style.zIndex = String(Math.round(500 - zCam * 20));
+      const zi = Math.round(500 - zCam * 10);
+      if (p._lastZ !== zi) { p._lastZ = zi; p.el.style.zIndex = String(zi); }
 
       if (zCam < bestZ) { bestZ = zCam; bestIdx = i; }
     }
@@ -2781,6 +2781,12 @@
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, fboWideB.tex); gl.uniform1i(uCompWide, 2);
     gl.uniform1f(uCompTime, elapsed);
     drawFullscreen();
+    if (pendingSnapshot) {
+      pendingSnapshot = false;
+      const a = document.createElement('a'); a.download = `noel-lumiere-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png'); a.click();
+      showToast('高清圣诞壁纸已保存');
+    }
   }
   requestAnimationFrame(frame);
 })();
